@@ -30,3 +30,6 @@ jobs:
       - name: Unit tests (if Vitest config/tests present)
         if: ${{ hashFiles('vitest.config.*', '**/*.test.*', '**/*.spec.*') != '' }}
         run: bun run test:unit
+
+      - name: Build
+        run: bun run build

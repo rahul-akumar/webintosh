@@ -60,6 +60,7 @@ import { useAppsStore } from '../../stores/apps'
 import { getSystemMenuTemplate, getAppMenuTemplate } from './menus'
 import { useAssetUrl } from '../../composables/useAssetUrl'
 import { useClock } from '../../composables/useClock'
+import OsMenuDropdown from './MenuDropdown.vue'
 
 defineOptions({ name: 'OsMenuBar' })
 
@@ -86,7 +87,10 @@ const activeTemplate = computed(() => {
 const activeAppName = computed(() => {
   const appId = store.activeAppId
   if (!appId) return 'Webintosh'
-  return apps.registry[appId]?.title ?? 'App'
+  // Apps outside appRegistry (e.g. KeyStation's Keyboard Layout Guide helper
+  // window) have no registry entry - fall back to the focused window's own
+  // title rather than the generic "App" placeholder.
+  return apps.registry[appId]?.title ?? store.focused?.title ?? 'App'
 })
 
 const isMenubarOpen = computed(() => store.menu.openType === 'menubar')
@@ -176,8 +180,8 @@ function onNavRight() {
   height: 40px;
   background: var(--bg-menubar);
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   border-bottom: 1px solid var(--border-window);
+  box-shadow: var(--bevel-raised-thin);
   color: var(--text-menubar);
   user-select: none;
   position: relative;
@@ -196,10 +200,11 @@ function onNavRight() {
   color: var(--text-menubar);
   cursor: pointer;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .menu-logo:hover {
-  background: var(--bg-button-hover);
+  background: var(--bg-menu-highlight);
+  color: var(--text-menubar-highlight);
 }
 
 .logo-icon {
@@ -222,13 +227,14 @@ function onNavRight() {
   color: var(--text-menubar);
   font-size: 14px;
   padding: 4px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   border: 0;
   background: transparent;
 }
 .menu-item:hover {
-  background: var(--bg-button-hover);
+  background: var(--bg-menu-highlight);
+  color: var(--text-menubar-highlight);
 }
 
 .menu-right .clock {

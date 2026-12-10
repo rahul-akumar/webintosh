@@ -159,7 +159,7 @@ const config: AppConfig = {
       ]
     }
   ],
-  credits: "Built with Nuxt 4, Vue 3, and TypeScript. 2025 Webintosh Project"
+  credits: "Built with Vue 3, Vite, and TypeScript. 2025 Webintosh Project"
 }
 
 const activeTab = ref('general')
@@ -183,10 +183,9 @@ const tabs = [
 
 .about-tabs {
   display: flex;
-  background: var(--bg-window-header);
+  background: var(--bg-toolbar);
   justify-content: space-between;
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   padding: 0 12px;
 }
 
@@ -271,6 +270,7 @@ const tabs = [
   background: var(--bg-button);
   border: 1px solid var(--border-button);
   border-radius: var(--button-border-radius);
+  box-shadow: var(--bevel-raised-thin);
 }
 
 .info-label {
@@ -321,6 +321,7 @@ const tabs = [
   background: var(--bg-button);
   border: 1px solid var(--border-button);
   border-radius: var(--button-border-radius);
+  box-shadow: var(--bevel-raised-thin);
 }
 
 .release-header {
