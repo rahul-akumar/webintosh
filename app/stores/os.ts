@@ -13,6 +13,7 @@ import { debounce } from '../utils/debounce'
 import { clamp, getViewport } from '../utils/math'
 import { getSnapZone, getSnapRect, SNAP_THRESHOLD } from '../utils/snap'
 import { hasAppComponent } from '../config/apps'
+import { parseSession } from '../utils/sessionSnapshot'
 
 // Constants
 const MIN_W = 240
@@ -182,35 +183,30 @@ export const useOSStore = defineStore('os', {
     },
 
     loadSession(): void {
-      if (typeof localStorage === 'undefined') return
       const sessionStore = useSessionStore()
+      let raw: string | null = null
       try {
-        const raw = localStorage.getItem(STORAGE_KEYS.SESSION)
-        if (!raw) {
-          sessionStore.initDefaults()
-          return
-        }
-        const parsed = JSON.parse(raw)
-        if (Array.isArray(parsed?.windows)) {
-          // Migrate old format to new displayState, then drop windows whose
-          // appId no longer resolves to a registered app (e.g. a culled app
-          // left behind in a stale saved session) to avoid ghost windows.
-          // Checked against the static app registry, not the apps store:
-          // loadSession() runs before registerApps(), so the store would
-          // still be empty here.
-          this.windows = parsed.windows
-            .map((w: OSWindowModel & { minimized?: boolean; maximized?: boolean }) => ({
-              ...w,
-              displayState: w.displayState ?? (w.minimized ? 'minimized' : w.maximized ? 'maximized' : 'normal'),
-            }))
-            .filter((w: OSWindowModel) => !w.appId || hasAppComponent(w.appId))
-        }
-        if (typeof parsed?.nextWindowId === 'number') this.nextWindowId = parsed.nextWindowId
-        if (typeof parsed?.nextZ === 'number') this.nextZ = parsed.nextZ
-        // Delegate session state loading
-        sessionStore.loadFromSnapshot(parsed)
-        this.focusTopMost()
-      } catch { /* ignore */ }
+        raw = localStorage.getItem(STORAGE_KEYS.SESSION)
+      } catch {
+        // Storage can be unavailable (blocked by the browser); start fresh.
+      }
+      // Validated field by field (see utils/sessionSnapshot.ts). Apps are
+      // checked against the static registry, not the apps store:
+      // loadSession() runs before registerApps(), so the store would still
+      // be empty here.
+      const session = parseSession(raw, { isKnownApp: hasAppComponent })
+      this.windows = session.windows
+      this.nextWindowId = session.nextWindowId
+      sessionStore.loadFromSnapshot({
+        wallpaper: session.wallpaper,
+        theme: session.theme ?? undefined,
+      })
+      // Saved z-indexes may be stale or out of range; keep their order but
+      // renumber them, and pull windows saved on a larger screen back into
+      // this viewport.
+      this.normalizeZOrder()
+      this.realignAllToBounds()
+      this.focusTopMost()
     },
 
     // --- Focus ---

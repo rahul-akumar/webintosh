@@ -599,6 +599,60 @@ describe('stores/os - session persistence', () => {
     expect(os.windows).toEqual([])
   })
 
+  it('loadSession still sets the default wallpaper when the saved JSON is corrupt', () => {
+    localStorage.setItem(STORAGE_KEYS.SESSION, '{"windows":[{"id":1,')
+    const os = useOSStore()
+    os.loadSession()
+    expect(os.wallpaper).not.toBeNull()
+  })
+
+  it('loadSession keeps valid windows when others in the session are broken', () => {
+    localStorage.setItem(
+      STORAGE_KEYS.SESSION,
+      JSON.stringify({
+        windows: [
+          null,
+          { id: 1, title: 'Bad', kind: 'blank', rect: { x: null, y: '80', width: 300, height: 200 }, zIndex: 101 },
+          { id: 2, title: 'Good', kind: 'blank', rect: { x: 50, y: 60, width: 300, height: 200 }, zIndex: 102 },
+        ],
+      })
+    )
+    const os = useOSStore()
+    os.loadSession()
+    expect(os.windows.map((w) => w.title)).toEqual(['Good'])
+  })
+
+  it('loadSession pulls a window saved on a larger screen back into the viewport', () => {
+    localStorage.setItem(
+      STORAGE_KEYS.SESSION,
+      JSON.stringify({
+        windows: [{ id: 1, title: 'Far', kind: 'blank', rect: { x: 5000, y: 4000, width: 300, height: 200 }, zIndex: 101 }],
+      })
+    )
+    const os = useOSStore()
+    os.loadSession()
+    const { x, y, width, height } = os.windows[0]!.rect
+    expect(x + width).toBeLessThanOrEqual(1200)
+    expect(y + height).toBeLessThanOrEqual(800)
+  })
+
+  it('a window opened after loadSession goes above every restored window, even with a stale nextZ', () => {
+    localStorage.setItem(
+      STORAGE_KEYS.SESSION,
+      JSON.stringify({
+        windows: [{ id: 1, title: 'Old', kind: 'blank', rect: { x: 50, y: 60, width: 300, height: 200 }, zIndex: 500 }],
+        nextWindowId: 1,
+        nextZ: 101,
+      })
+    )
+    const os = useOSStore()
+    os.loadSession()
+    const id = os.openWindow({ title: 'New' })
+    expect(id).not.toBe(1)
+    const z = (title: string) => os.windows.find((w) => w.title === title)!.zIndex
+    expect(z('New')).toBeGreaterThan(z('Old'))
+  })
+
   it('loadSession with no prior session initializes session-store defaults', () => {
     const os = useOSStore()
     os.loadSession()

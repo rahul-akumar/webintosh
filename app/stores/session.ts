@@ -4,6 +4,7 @@
  */
 import { defineStore } from 'pinia'
 import { useAssetUrl } from '../composables/useAssetUrl'
+import { DEFAULT_THEME } from '../constants/themes'
 
 export interface SessionState {
   wallpaper: { type: string; value: string } | null
@@ -17,7 +18,7 @@ export interface SessionState {
 export const useSessionStore = defineStore('session', {
   state: (): SessionState => ({
     wallpaper: null,
-    theme: 'glassmorphic-light',
+    theme: DEFAULT_THEME,
   }),
 
   actions: {
