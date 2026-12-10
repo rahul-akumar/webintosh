@@ -300,6 +300,7 @@
 import { ref, computed, onMounted, inject } from 'vue'
 import { useOSStore } from '../../../stores/os'
 import { useAssetUrl } from '../../../composables/useAssetUrl'
+import { wallpaperDataUrl } from '../../../utils/wallpaperImage'
 import type { OSWindowModel } from '../../../types/os'
 
 defineOptions({ name: 'SettingsApp' })
@@ -454,17 +455,18 @@ const setWallpaper = (wallpaperConfig: WallpaperConfig) => {
 }
 
 // Handle file upload
-const handleFileUpload = (event: Event) => {
+const handleFileUpload = async (event: Event) => {
   const target = event.target as HTMLInputElement
   const file = target.files?.[0]
-  
+  // Let choosing the same file again fire another change event.
+  target.value = ''
+
   if (file && file.type.startsWith('image/')) {
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      const dataUrl = e.target?.result as string
-      setWallpaper({ type: 'image', value: dataUrl })
+    try {
+      setWallpaper({ type: 'image', value: await wallpaperDataUrl(file) })
+    } catch (err) {
+      console.error('[Settings] could not read the chosen image:', err)
     }
-    reader.readAsDataURL(file)
   }
 }
 

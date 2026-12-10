@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useOSStore } from '../../../app/stores/os'
 import { STORAGE_KEYS } from '../../../app/constants/storage-keys'
+import { useNotifications } from '../../../app/composables/useNotifications'
 
 // Mirrors the private constants in app/stores/os.ts
 const MIN_W = 240
@@ -738,6 +739,27 @@ describe('stores/os - session persistence', () => {
 
 describe('stores/os - saving', () => {
   const savedSession = () => JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION) ?? 'null')
+  const titles = () => useNotifications().notifications.value.map((n) => n.title)
+
+  beforeEach(() => useNotifications().clearAllNotifications())
+  afterEach(() => useNotifications().clearAllNotifications())
+
+  /**
+   * Make localStorage refuse values longer than `limit` characters. A
+   * stand-in object, not a spy: happy-dom's localStorage treats property
+   * writes as stored items, so spying on it doesn't restore cleanly.
+   */
+  function limitStorage(limit: number) {
+    const real = localStorage
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => real.getItem(key),
+      removeItem: (key: string) => real.removeItem(key),
+      setItem: (key: string, value: string) => {
+        if (value.length > limit) throw new DOMException('quota', 'QuotaExceededError')
+        real.setItem(key, value)
+      },
+    })
+  }
 
   it('flushSession writes a pending debounced save immediately', () => {
     const os = useOSStore()
@@ -757,6 +779,34 @@ describe('stores/os - saving', () => {
     new Proxy(os, {}).saveSession()
 
     os.flushSession()
+    expect(savedSession().windows).toHaveLength(1)
+  })
+
+  it('saves everything but an uploaded wallpaper that is over quota, and says so once', () => {
+    limitStorage(10_000)
+    const os = useOSStore()
+    os.setWallpaper({ type: 'image', value: `data:image/jpeg;base64,${'A'.repeat(20_000)}` })
+    expect(savedSession().wallpaper).toBeNull()
+    expect(os.saveProblem).toBe('wallpaper')
+
+    // Later changes still persist, without a second notice.
+    os.openWindow({ title: 'After' })
+    os.saveSessionImmediate()
+    expect(savedSession().windows.map((w: { title: string }) => w.title)).toEqual(['After'])
+    expect(titles()).toEqual(['Wallpaper not saved'])
+  })
+
+  it('reports when nothing can be saved, and clears the problem once a save succeeds', () => {
+    limitStorage(0)
+    const os = useOSStore()
+    os.openWindow({ title: 'A' })
+    os.saveSessionImmediate()
+    expect(os.saveProblem).toBe('storage')
+    expect(titles()).toEqual(['Changes not saved'])
+
+    vi.unstubAllGlobals()
+    os.saveSessionImmediate()
+    expect(os.saveProblem).toBeNull()
     expect(savedSession().windows).toHaveLength(1)
   })
 })

@@ -14,6 +14,7 @@ import { clamp, getViewport } from '../utils/math'
 import { getSnapZone, getSnapRect, SNAP_THRESHOLD } from '../utils/snap'
 import { hasAppComponent } from '../config/apps'
 import { parseSession } from '../utils/sessionSnapshot'
+import { useNotifications } from '../composables/useNotifications'
 
 // Constants
 const MIN_W = 240
@@ -43,6 +44,35 @@ interface OSState {
   clock: string
   menuBarHeight: number
   desktopPadding: number
+  /**
+   * Why the last save fell short, if it did: 'wallpaper' when everything
+   * but an uploaded wallpaper was saved, 'storage' when nothing could be.
+   * Each change is reported to the user once; a full save clears it.
+   */
+  saveProblem: SaveProblem | null
+}
+
+export type SaveProblem = 'wallpaper' | 'storage'
+
+const SAVE_PROBLEM_NOTICES: Record<SaveProblem, { title: string; message: string }> = {
+  wallpaper: {
+    title: 'Wallpaper not saved',
+    message: 'This image is too large to keep after a reload. Your other changes are saved.',
+  },
+  storage: {
+    title: 'Changes not saved',
+    message: 'Browser storage is full or blocked, so your desktop will reset after a reload.',
+  },
+}
+
+function writeSessionJson(snapshot: object): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(snapshot))
+    return true
+  } catch {
+    // Quota exceeded, or storage blocked by the browser.
+    return false
+  }
 }
 
 /**
@@ -57,6 +87,7 @@ export const useOSStore = defineStore('os', {
     clock: '',
     menuBarHeight: 40,
     desktopPadding: 8,
+    saveProblem: null,
   }),
 
   getters: {
@@ -184,9 +215,31 @@ export const useOSStore = defineStore('os', {
         nextZ: this.nextZ,
         ...sessionStore.getSnapshot(),
       }
-      try {
-        localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(snapshot))
-      } catch { /* ignore */ }
+      if (writeSessionJson(snapshot)) {
+        this._setSaveProblem(null)
+        return
+      }
+      // An uploaded wallpaper (a data: URL) is the only field that can grow
+      // past the storage quota. Save everything else so later changes still
+      // persist; the next boot then uses the default wallpaper.
+      if (snapshot.wallpaper?.value.startsWith('data:') && writeSessionJson({ ...snapshot, wallpaper: null })) {
+        this._setSaveProblem('wallpaper')
+        return
+      }
+      this._setSaveProblem('storage')
+    },
+
+    _setSaveProblem(problem: SaveProblem | null): void {
+      if (problem === this.saveProblem) return
+      this.saveProblem = problem
+      if (problem) {
+        useNotifications().showNotification({
+          ...SAVE_PROBLEM_NOTICES[problem],
+          type: 'warning',
+          duration: 8000,
+          sound: false,
+        })
+      }
     },
 
     loadSession(): void {
