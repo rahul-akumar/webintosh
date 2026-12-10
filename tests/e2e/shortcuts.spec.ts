@@ -26,8 +26,10 @@ async function openTextEdit(page: Page) {
   await expect(win).toBeVisible()
   const editor = win.locator('.editor')
   await expect(editor).toBeVisible()
-  // Windows scale in on open; measure only once that has settled.
-  await win.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  // Windows scale in on open; measure only once that has settled. A
+  // cancelled animation rejects \`finished\` with AbortError, which counts as
+  // settled too.
+  await win.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))))
   return { win, editor }
 }
 
