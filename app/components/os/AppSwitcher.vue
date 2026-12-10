@@ -61,7 +61,6 @@ const apps = useAppsStore()
   padding: 14px;
   background: var(--bg-dock);
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   border: 1px solid var(--border-dock);
   border-radius: var(--radius-2xl);
   box-shadow: var(--bevel-raised), var(--shadow-dock);

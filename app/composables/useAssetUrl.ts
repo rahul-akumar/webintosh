@@ -1,21 +1,15 @@
 /**
- * Helper composable to handle asset URLs with proper base path
- * Works both in development (localhost) and production (GitHub Pages)
+ * Resolve a public/ asset path against the app's base URL, so the same path
+ * works at '/' (dev, Vercel) and under a sub-path (GitHub Pages).
+ * Absolute http(s) and data: URLs are returned unchanged.
  */
 export function useAssetUrl(path?: string): string | undefined {
   if (!path) return undefined
-  
-  const { $config } = useNuxtApp()
-  const baseURL = $config.app.baseURL || '/'
-  
-  // If path already starts with http or is a data URL, return as-is
+
   if (path.startsWith('http') || path.startsWith('data:')) {
     return path
   }
-  
-  // Remove leading slash if present
+
   const cleanPath = path.startsWith('/') ? path.slice(1) : path
-  
-  // Combine base URL with path
-  return `${baseURL}${cleanPath}`
+  return `${import.meta.env.BASE_URL}${cleanPath}`
 }

@@ -29,13 +29,13 @@ export function execute<K extends CommandId>(
     try {
       handler(args[0])
     } catch (err) {
-      if (import.meta.dev) {
+      if (import.meta.env.DEV) {
          
         console.warn(`[menuCommands] Error executing "${command}":`, err)
       }
     }
   } else {
-    if (import.meta.dev) {
+    if (import.meta.env.DEV) {
        
       console.warn(`[menuCommands] Unknown command "${command}"`)
     }

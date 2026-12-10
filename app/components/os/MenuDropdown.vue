@@ -249,7 +249,6 @@ function onKeydown(e: KeyboardEvent) {
   min-width: 220px;
   background: var(--bg-system);
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   border: var(--menu-border-width) solid var(--border-window);
   border-radius: var(--window-border-radius);
   box-shadow: var(--bevel-raised), var(--shadow-dropdown);

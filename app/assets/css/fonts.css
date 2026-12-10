@@ -1,0 +1,117 @@
+/*
+ * Self-hosted fonts, so the desktop renders offline and makes no
+ * third-party request. These reproduce the faces the Nuxt build generated
+ * with @nuxt/fonts, so rendering is unchanged by the move to Vite.
+ *
+ * - Satoshi (Indian Type Foundry, via Fontshare): free for personal and
+ *   commercial use under the ITF Free Font License. Only weight 400 is
+ *   shipped; heavier weights are synthesized by the browser. Adding real
+ *   500/600/700 files would sharpen bold text but changes rendering.
+ * - JetBrains Mono (boot screen): SIL Open Font License 1.1. The full,
+ *   unsubsetted file, because the boot screen draws box characters
+ *   (U+2500 block) that Google's language subsets leave out.
+ *
+ * local() comes first, so an installed copy wins over the download.
+ */
+@font-face {
+  font-family: 'Satoshi';
+  src: local('Satoshi Regular'), local('Satoshi'), url('../fonts/satoshi-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Satoshi';
+  src: local('Satoshi Regular Italic'), local('Satoshi Italic'), url('../fonts/satoshi-400-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: local('JetBrains Mono Regular'), local('JetBrains Mono'), url('../fonts/jetbrains-mono-400.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
+ * Metric-matched fallbacks: a local system font scaled to the web font's
+ * metrics, so text doesn't jump when the web font swaps in, and glyphs the
+ * web font lacks (e.g. the <select> arrow) render at matching size. Listed
+ * right after the web font in --font-system (themes.css) and the boot
+ * screen's font stack.
+ */
+@font-face {
+  font-family: 'Satoshi Fallback: BlinkMacSystemFont';
+  src: local('BlinkMacSystemFont');
+  size-adjust: 103.9606%;
+  ascent-override: 97.1522%;
+  descent-override: 23.0857%;
+  line-gap-override: 9.619%;
+}
+
+@font-face {
+  font-family: 'Satoshi Fallback: Segoe UI';
+  src: local('Segoe UI');
+  size-adjust: 97.6634%;
+  ascent-override: 103.4164%;
+  descent-override: 24.5742%;
+  line-gap-override: 10.2392%;
+}
+
+@font-face {
+  font-family: 'Satoshi Fallback: Helvetica Neue';
+  src: local('Helvetica Neue');
+  size-adjust: 96.2222%;
+  ascent-override: 104.9654%;
+  descent-override: 24.9423%;
+  line-gap-override: 10.3926%;
+}
+
+@font-face {
+  font-family: 'Satoshi Fallback: Arial';
+  src: local('Arial');
+  size-adjust: 97.1286%;
+  ascent-override: 103.9859%;
+  descent-override: 24.7095%;
+  line-gap-override: 10.2956%;
+}
+
+@font-face {
+  font-family: 'Satoshi Fallback: Noto Sans';
+  src: local('Noto Sans');
+  size-adjust: 91.3502%;
+  ascent-override: 110.5635%;
+  descent-override: 26.2725%;
+  line-gap-override: 10.9469%;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback: Courier New';
+  src: local('Courier New');
+  size-adjust: 99.9837%;
+  ascent-override: 102.0166%;
+  descent-override: 30.0049%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback: Roboto Mono';
+  src: local('Roboto Mono');
+  size-adjust: 99.9837%;
+  ascent-override: 102.0166%;
+  descent-override: 30.0049%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback: Noto Sans Mono';
+  src: local('Noto Sans Mono');
+  size-adjust: 100%;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}

@@ -25,7 +25,7 @@ describe('stores/apps', () => {
       apps.registerApps([{ id: 'finder', title: 'Finder' }, ...descriptors])
 
       expect(apps.registry.finder).toEqual({ id: 'finder', title: 'Finder', kind: 'system' })
-      expect(apps.registry.textedit.kind).toBe('app')
+      expect(apps.registry.textedit?.kind).toBe('app')
     })
   })
 

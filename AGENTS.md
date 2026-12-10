@@ -2,25 +2,19 @@
 
 This file is the project's committed home for project-intrinsic agent knowledge: build, test, release, architecture, and sharp-edge notes that should travel with the code.
 
-## Running the checks
+## Stack
 
-`bun run lint` imports `.nuxt/eslint.config.mjs`, which only exists after a
-**dev-mode** prepare - `nuxt.config.ts` registers `@nuxt/eslint` only when
-`NODE_ENV === 'development'`. A production `bun run build` removes it. Before
-linting a fresh checkout, or after any build, run:
+A client-only Vue 3 + Vite single-page app; there is no server rendering, so
+browser APIs are safe anywhere. Every component and composable is imported
+explicitly (no auto-imports). Check commands are the `package.json` scripts.
 
-```
-NODE_ENV=development bunx nuxt prepare
-```
+## CSS
 
-On macOS, `nuxt dev` (and therefore the `bun run test:e2e` web server) can die
-with `EMFILE: too many open files, watch` followed by `spawn EBADF`. That is the
-FSEvents recursive-watch limit, not the fd limit, so raising `ulimit -n` does not
-help. Start it with polling instead:
-
-```
-CHOKIDAR_USEPOLLING=1 CHOKIDAR_INTERVAL=1000 bunx nuxt dev --port <port>
-```
+Write standard properties only (`backdrop-filter`, not also
+`-webkit-backdrop-filter`). Lightning CSS adds vendor prefixes in dev and in the
+build. A hand-written prefixed copy after the standard property makes the
+minifier drop the standard one, which silently removed the backdrop blur in
+Chrome.
 
 ## Theming
 
@@ -36,7 +30,9 @@ Two rules that the themes depend on:
 - A new knob must have a `:root` default that reproduces what the existing
   themes already rendered, so adding it changes nothing until a theme opts in.
   Verify by replaying the same scripted session against every theme before and
-  after and diffing the frames.
+  after and diffing the frames. Frames with open windows jitter by a few dozen
+  pixels between identical runs, so diff a build against itself first to know
+  the noise floor.
 
 ## Maintaining this file
 

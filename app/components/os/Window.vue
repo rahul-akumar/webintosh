@@ -158,7 +158,6 @@ function onFocus() {
 .os-window {
   background: var(--bg-window);
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   border: var(--window-border-width) solid var(--border-window);
   border-radius: var(--window-border-radius);
   /* The frame padding is where a beveled theme draws its raised edge:
@@ -192,7 +191,6 @@ function onFocus() {
 .os-window-header {
   background: var(--bg-window-header);
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   border-bottom: 1px solid var(--border-window-header);
   height: 32px;
   display: flex;

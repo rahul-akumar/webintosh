@@ -60,6 +60,7 @@ import { useAppsStore } from '../../stores/apps'
 import { getSystemMenuTemplate, getAppMenuTemplate } from './menus'
 import { useAssetUrl } from '../../composables/useAssetUrl'
 import { useClock } from '../../composables/useClock'
+import OsMenuDropdown from './MenuDropdown.vue'
 
 defineOptions({ name: 'OsMenuBar' })
 
@@ -179,7 +180,6 @@ function onNavRight() {
   height: 40px;
   background: var(--bg-menubar);
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   border-bottom: 1px solid var(--border-window);
   box-shadow: var(--bevel-raised-thin);
   color: var(--text-menubar);

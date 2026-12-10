@@ -25,7 +25,8 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: `bunx nuxt dev --port ${PORT}`,
+    command: `bunx vite --port ${PORT} --strictPort`,
+    env: { E2E: '1' },
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

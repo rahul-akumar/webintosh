@@ -52,7 +52,7 @@ const preloadComplete = ref(false)
 const dismissed = ref(false)
 
 // Skip boot if already booted this session
-if (import.meta.client && hasBooted()) {
+if (hasBooted()) {
   dismissed.value = true
 }
 
@@ -208,7 +208,8 @@ onUnmounted(() => {
   background: #0a0a0a;
   display: flex;
   flex-direction: column;
-  font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', Monaco, 'Cascadia Code', monospace;
+  font-family: 'JetBrains Mono', 'JetBrains Mono Fallback: Courier New', 'JetBrains Mono Fallback: Roboto Mono',
+    'JetBrains Mono Fallback: Noto Sans Mono', 'Fira Code', 'SF Mono', Monaco, 'Cascadia Code', monospace;
   cursor: pointer;
   overflow: hidden;
   z-index: 99999;

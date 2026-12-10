@@ -1,18 +1,10 @@
 {
-  // https://nuxt.com/docs/guide/concepts/typescript
+  // Two programs with different globals: the browser app (DOM, vite/client)
+  // and the Node-side tooling (configs, Playwright specs). Typecheck both
+  // with `bun run typecheck`.
   "files": [],
   "references": [
-    {
-      "path": "./.nuxt/tsconfig.app.json"
-    },
-    {
-      "path": "./.nuxt/tsconfig.server.json"
-    },
-    {
-      "path": "./.nuxt/tsconfig.shared.json"
-    },
-    {
-      "path": "./.nuxt/tsconfig.node.json"
-    }
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
   ]
 }

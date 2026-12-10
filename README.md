@@ -1,6 +1,8 @@
-# Webintosh (Nuxt 4)
+# Webintosh
 
-A retro-inspired web desktop built with Nuxt 4, Vue 3, Pinia, Tailwind CSS, and @nuxt/ui. Deployed to GitHub Pages (SSG) with PR preview deployments.
+A retro-inspired web desktop built with Vue 3, Vite, Pinia, and TypeScript.
+It is a static single-page app: everything runs in the browser, so any static
+host can serve the `dist/` folder.
 
 ## Setup
 
@@ -12,15 +14,24 @@ bun install
 
 ## Development
 
-Start the dev server at http://localhost:3000:
+Start the dev server at http://localhost:5173:
 
 ```bash
 bun run dev
 ```
 
+## Checks
+
+```bash
+bun run typecheck   # vue-tsc over the app and the Node-side tooling
+bun run lint        # ESLint
+bun run test:unit   # Vitest
+bun run test:e2e    # Playwright, against a Vite dev server on port 4319
+```
+
 ## Production
 
-Build the application for production:
+Build to `dist/`:
 
 ```bash
 bun run build
@@ -32,24 +43,21 @@ Preview the production build locally:
 bun run preview
 ```
 
-## Analytics (Google Analytics)
+The app is served from `/` by default. For a sub-path, such as a GitHub Pages
+project site, build with `GITHUB_PAGES=true` (serves from `/webintosh/`) or set
+`APP_BASE_URL` to any path.
 
-GA is enabled only in production via `nuxt-gtag` when `NUXT_PUBLIC_GTAG_ID` is set.
-Set this environment variable in your local shell or CI/CD (GitHub Actions):
+## Analytics
 
-```bash
-# PowerShell (Windows)
-$env:NUXT_PUBLIC_GTAG_ID = "G-XXXXXXX"
-
-# Bash
-export NUXT_PUBLIC_GTAG_ID="G-XXXXXXX"
-```
+Production builds load Google Analytics and Vercel Web Analytics; development
+builds load neither. `VITE_GTAG_ID` overrides the Google Analytics property,
+and an empty value turns Google Analytics off for that build. See
+`.env.example`.
 
 ## CI
 
-- Deploys to GitHub Pages on push to `main`/`master`.
-- PR previews build to `gh-pages` under `/webintosh/pr-<number>/`.
-- A CI workflow runs typechecking and (optionally) linting/tests. Linting runs only if an ESLint config exists; tests run only if a Vitest config/tests exist.
+The CI workflow runs on pull requests: typecheck, lint, unit tests, and a
+production build.
 
 ## License
 

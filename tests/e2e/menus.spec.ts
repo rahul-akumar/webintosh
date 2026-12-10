@@ -5,10 +5,9 @@ test.beforeEach(async ({ page }) => {
   await seedBooted(page)
   await page.goto('/')
   await expect(page.locator('.menu-bar')).toBeVisible()
-  // The menubar/desktop markup is server-rendered, so it's visible before
-  // client hydration attaches Vue's event handlers. `.clock` starts empty
-  // and is only populated from useClock()'s onMounted hook, so waiting for
-  // it to be non-empty is a reliable "hydration is done" signal.
+  // `.clock` starts empty and is only populated from useClock()'s onMounted
+  // hook, so waiting for it to be non-empty is a reliable "the desktop has
+  // mounted" signal.
   await expect(page.locator('.clock')).not.toHaveText('')
 })
 
