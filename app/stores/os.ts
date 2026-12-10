@@ -24,10 +24,13 @@ const RESTORE_ANIMATION_MS = 300
 const MAXIMIZE_ANIMATION_MS = 250
 const SNAP_ANIMATION_MS = 200
 
-// Per-store-instance debounced save, keyed by store instance (not Pinia
-// state - a function in state would pollute devtools serialization, and a
-// single module-level singleton would leak `this` across store re-creation,
-// breaking test isolation).
+// Per-store-instance debounced save, kept outside Pinia state (a function
+// in state would pollute devtools serialization) and outside a module-level
+// singleton (which would leak across store re-creation, breaking test
+// isolation). Keyed by the store's $state, not `this`: in dev, Pinia's
+// devtools call each action through a new tracking Proxy, so `this` differs
+// per call and every save got a fresh timer that cancel()/flush() could
+// never reach.
 const debouncedSaveFns = new WeakMap<object, ReturnType<typeof debounce>>()
 
 interface OSState {
@@ -134,12 +137,12 @@ export const useOSStore = defineStore('os', {
   actions: {
     // --- Session persistence (debounced) ---
     _getDebouncedSave() {
-      let fn = debouncedSaveFns.get(this)
+      let fn = debouncedSaveFns.get(this.$state)
       if (!fn) {
         fn = debounce(() => {
           this._writeToStorage()
         }, SAVE_DEBOUNCE_MS)
-        debouncedSaveFns.set(this, fn)
+        debouncedSaveFns.set(this.$state, fn)
       }
       return fn
     },
@@ -148,13 +151,17 @@ export const useOSStore = defineStore('os', {
       this._getDebouncedSave()()
     },
 
+    /** Write a pending debounced save now (the page is being hidden or closed). */
+    flushSession(): void {
+      this._getDebouncedSave().flush()
+    },
+
     saveSessionImmediate(): void {
       this._getDebouncedSave().cancel()
       this._writeToStorage()
     },
 
     _writeToStorage(): void {
-      if (typeof localStorage === 'undefined') return
       const sessionStore = useSessionStore()
       const snapshot = {
         windows: this.windows.map((w) => ({

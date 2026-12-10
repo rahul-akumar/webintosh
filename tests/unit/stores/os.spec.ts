@@ -735,3 +735,28 @@ describe('stores/os - session persistence', () => {
     })
   })
 })
+
+describe('stores/os - saving', () => {
+  const savedSession = () => JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION) ?? 'null')
+
+  it('flushSession writes a pending debounced save immediately', () => {
+    const os = useOSStore()
+    os.openWindow({ title: 'A' })
+    expect(localStorage.getItem(STORAGE_KEYS.SESSION)).toBeNull()
+
+    os.flushSession()
+    expect(savedSession().windows).toHaveLength(1)
+  })
+
+  it('shares one debounced save across calls, even through a devtools-style proxy', () => {
+    // In dev, Pinia's devtools call each action through a new Proxy, so
+    // `this` differs per call. A cache keyed by `this` gave every save its
+    // own timer, which flush() and cancel() could never reach.
+    const os = useOSStore()
+    os.openWindow({ title: 'A' })
+    new Proxy(os, {}).saveSession()
+
+    os.flushSession()
+    expect(savedSession().windows).toHaveLength(1)
+  })
+})
