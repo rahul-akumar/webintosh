@@ -1,14 +1,9 @@
 <template>
-  <ClientOnly>
-    <Analytics />
-    <OsBootScreen />
-  </ClientOnly>
-  <div>
-    <!-- Markup shared across all pages, ex: NavBar -->
-    <NuxtPage />
-  </div>
+  <OsBootScreen />
+  <OsShell />
 </template>
 
 <script setup lang="ts">
-import { Analytics } from '@vercel/analytics/vue'
+import OsBootScreen from './components/OsBootScreen.vue'
+import OsShell from './components/os/Shell.vue'
 </script>

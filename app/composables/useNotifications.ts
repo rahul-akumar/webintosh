@@ -85,7 +85,7 @@ export const useNotifications = () => {
 
   // Play notification sound
   const playNotificationSound = (type?: string) => {
-    let soundData = '';
+    let soundData: string;
     
     switch (type) {
       case 'message':

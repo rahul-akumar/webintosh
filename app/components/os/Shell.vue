@@ -58,13 +58,21 @@
 </template>
 
 <script setup lang="ts">
-import { useOSStore } from "../stores/os";
-import { useAppsStore } from "../stores/apps";
+import { useOSStore } from "../../stores/os";
+import { useAppsStore } from "../../stores/apps";
 import { onMounted, computed } from "vue";
-import { registerDefaultCommands } from "../utils/menuCommands";
-import { appRegistry } from "../config/apps";
+import { registerDefaultCommands } from "../../utils/menuCommands";
+import { appRegistry } from "../../config/apps";
+import OsMenuBar from "./MenuBar.vue";
+import OsDesktop from "./Desktop.vue";
+import OsWindowManager from "./WindowManager.vue";
+import OsDock from "./Dock.vue";
+import OsContextMenu from "./ContextMenu.vue";
+import OsNotifications from "./Notifications.vue";
+import OsLauncher from "./Launcher.vue";
+import OsAppSwitcher from "./AppSwitcher.vue";
 
-defineOptions({ name: "AppRoot" });
+defineOptions({ name: "OsShell" });
 
 const store = useOSStore();
 const apps = useAppsStore();
@@ -145,9 +153,13 @@ onMounted(() => {
 }
 html,
 body,
-#__nuxt {
+#app {
   height: 100%;
   overflow: hidden; /* Prevent page-level scrollbars; only windows may scroll internally */
+}
+#app {
+  /* The whole OS is one stacking context, so overlays can't escape it. */
+  isolation: isolate;
 }
 body {
   margin: 0;

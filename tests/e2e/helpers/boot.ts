@@ -36,7 +36,7 @@ const IGNORED_CONSOLE_PATTERNS = [
   /vercel\/analytics/i,
   /analytics/i,
   /\[vite\] failed to connect to websocket/i,
-  /WebSocket connection to '.*\/_nuxt\/.*' failed/i,
+  /WebSocket connection to 'ws:\/\/localhost:\d+\/.*' failed/i,
   /net::ERR_INTERNET_DISCONNECTED/,
 ]
 

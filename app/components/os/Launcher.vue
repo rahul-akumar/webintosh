@@ -125,7 +125,6 @@ function launchSelected(): void {
   padding: var(--window-frame-width);
   background: var(--bg-context-menu);
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   border-radius: var(--radius-xl);
   box-shadow: var(--bevel-raised), var(--shadow-dock);
   /* Don't inherit body's #111: unselected rows must follow the theme. */

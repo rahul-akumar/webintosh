@@ -30,7 +30,7 @@ const store = useOSStore()
 const dragStore = useDragStore()
 
 // Development mode check for debug UI
-const isDev = import.meta.dev ?? process.env.NODE_ENV === 'development'
+const isDev = import.meta.env.DEV
 
 // Set up global window management events (drag, resize, keyboard shortcuts)
 useWindowEvents()
@@ -106,7 +106,6 @@ const previewStyle = computed<CSSProperties>(() => {
   color: var(--text-secondary);
   background: var(--bg-window);
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   border: 1px solid var(--border-window);
   border-radius: var(--radius-sm);
   padding: 2px 6px;

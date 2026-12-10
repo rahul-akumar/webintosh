@@ -242,7 +242,6 @@ const openFile = (file: FileItem) => {
   height: 44px;
   background: var(--bg-toolbar);
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   border-bottom: 1px solid var(--border-window-header);
   display: flex;
   align-items: center;

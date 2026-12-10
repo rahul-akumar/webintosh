@@ -14,9 +14,8 @@ test.beforeEach(async ({ page }) => {
   await seedBooted(page)
   await page.goto('/')
   await expect(page.locator('.menu-bar')).toBeVisible()
-  // Server-rendered markup is visible before client hydration attaches Vue's
-  // event handlers; `.clock` is only populated from useClock()'s onMounted
-  // hook, so waiting for non-empty text is a reliable hydration-done signal.
+  // `.clock` is only populated from useClock()'s onMounted hook, so waiting
+  // for non-empty text is a reliable "the desktop has mounted" signal.
   await expect(page.locator('.clock')).not.toHaveText('')
 })
 

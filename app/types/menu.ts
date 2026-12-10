@@ -1,7 +1,8 @@
 // Unified Menu Domain Model
 
 // Import CommandId from the strongly-typed commands module
-export { type CommandId } from './commands'
+import type { CommandId } from './commands'
+export type { CommandId }
 
 export type MenuRole = "item" | "submenu" | "separator";
 

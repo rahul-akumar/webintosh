@@ -1,11 +1,7 @@
-# Nuxt dev/build outputs
-.output
-.data
-.nuxt
-.nitro
-.cache
+# Build and test outputs
 dist
 test-results
+playwright-report
 plan
 
 # Node dependencies
@@ -26,5 +22,4 @@ logs
 !.env.example
 repo-structure.md
 copilot-commit-message-instructions.md
-.cursor/rules/nuxt.mdc
 warp.md

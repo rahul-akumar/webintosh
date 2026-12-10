@@ -30,6 +30,7 @@ import { useOSStore } from '../../stores/os'
 import { createDockMenuForApp } from './menus'
 import { useDockDragDrop } from '../../composables/useDockDragDrop'
 import type { AppId } from '../../types/app'
+import OsDockItem from './DockItem.vue'
 
 defineOptions({ name: 'OsDock' })
 
@@ -127,7 +128,6 @@ function onContextId(id: AppId, e?: MouseEvent) {
   padding: 8px 12px;
   background: var(--bg-dock);
   backdrop-filter: blur(var(--blur-amount));
-  -webkit-backdrop-filter: blur(var(--blur-amount));
   border: 1px solid var(--border-dock);
   border-radius: var(--radius-2xl);
   box-shadow: var(--bevel-raised), var(--shadow-dock);

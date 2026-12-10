@@ -23,6 +23,7 @@ import { useIconLayout } from '../../composables/useIconLayout'
 import { execute } from '../../utils/menuCommands'
 import { Menu } from '../../types/menu'
 import type { AppDescriptor, AppId } from '../../types/app'
+import OsDesktopIcon from './DesktopIcon.vue'
 
 defineOptions({ name: 'OsDesktopIcons' })
 
