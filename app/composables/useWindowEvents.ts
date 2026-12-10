@@ -119,9 +119,11 @@ export function useWindowEvents() {
     // fall through to window shortcuts.
     if (overlay.activeOverlay !== null) return
 
-    // Platform-aware modifier shortcuts
-    const hasModifier = isModifierPressed(e) || e.metaKey || e.ctrlKey
-    if (!hasModifier) return
+    // OS window shortcuts take only the platform modifier (Ctrl on macOS,
+    // Alt elsewhere). Cmd/Ctrl combos belong to the browser and the focused
+    // field - accepting them here turned Cmd+Z / Ctrl+Z into Zoom and broke
+    // undo in every text field.
+    if (!isModifierPressed(e)) return
 
     const k = e.key.toLowerCase()
     switch (k) {
