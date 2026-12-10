@@ -18,7 +18,9 @@
 // hardcoded '/', so this keeps working when the app is deployed under a
 // non-root baseURL (e.g. GitHub Pages' `/webintosh/`).
 
-const CACHE_VERSION = 'v1'
+// Bump to purge every older cache on activate (see the activate handler).
+// v2: drops the Nuxt-era /_nuxt/ chunks left behind by the move to Vite.
+const CACHE_VERSION = 'v2'
 const CACHE_NAME = `webintosh-${CACHE_VERSION}`
 
 function getShellUrl() {
