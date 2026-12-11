@@ -121,7 +121,9 @@ const windowClasses = computed(() => ({
   'snapping': props.win.animationState === 'snapping',
 }))
 
+// Only the main button moves or resizes a window, as on a desktop OS.
 function onStartDrag(e: MouseEvent) {
+  if (e.button !== 0) return
   store.closeMenu()
   store.startDrag(props.win.id, e.clientX, e.clientY)
 }
@@ -134,6 +136,7 @@ function onTouchStartDrag(e: TouchEvent) {
 }
 
 function onStartResize(edge: 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw', e: MouseEvent) {
+  if (e.button !== 0) return
   store.closeMenu()
   store.startResize(props.win.id, edge, e.clientX, e.clientY)
 }

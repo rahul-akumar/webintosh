@@ -120,6 +120,12 @@ export function useDraggable(options: DraggableOptions = {}): DraggableReturn {
   }
 
   function handleMouseMove(e: MouseEvent): void {
+    // Released where this page couldn't see it (another app took focus):
+    // end here rather than follow a pointer with no button held.
+    if ((e.buttons & 1) === 0) {
+      handleEnd()
+      return
+    }
     handleMove(e.clientX, e.clientY)
   }
 
@@ -147,6 +153,7 @@ export function useDraggable(options: DraggableOptions = {}): DraggableReturn {
   }
 
   function removeListeners(): void {
+    window.removeEventListener('blur', handleEnd)
     document.removeEventListener('mousemove', handleMouseMove)
     document.removeEventListener('mouseup', handleMouseUp)
     document.removeEventListener('touchmove', handleTouchMove)
@@ -171,6 +178,8 @@ export function useDraggable(options: DraggableOptions = {}): DraggableReturn {
 
     document.addEventListener('mousemove', handleMouseMove)
     document.addEventListener('mouseup', handleMouseUp)
+    // Switching apps mid-drag: the release will happen elsewhere.
+    window.addEventListener('blur', handleEnd)
   }
 
   function startTouchDrag(e: TouchEvent): void {
@@ -194,6 +203,7 @@ export function useDraggable(options: DraggableOptions = {}): DraggableReturn {
     document.addEventListener('touchmove', handleTouchMove, { passive: false })
     document.addEventListener('touchend', handleTouchEnd)
     document.addEventListener('touchcancel', handleTouchEnd)
+    window.addEventListener('blur', handleEnd)
   }
 
   function setPosition(x: number, y: number): void {
