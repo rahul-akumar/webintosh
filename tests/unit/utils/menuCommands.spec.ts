@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { execute, registerForWindow } from '../../../app/utils/menuCommands'
+import { canExecute, execute, isItemEnabled, register, registerForWindow } from '../../../app/utils/menuCommands'
+import { Menu } from '../../../app/types/menu'
 import { useOSStore } from '../../../app/stores/os'
 
 beforeEach(() => {
@@ -38,5 +39,40 @@ describe('registerForWindow', () => {
     os.bringToFront(a)
     execute('textedit.saveAs')
     expect(save).not.toHaveBeenCalled()
+  })
+})
+
+describe('canExecute', () => {
+  it('is true only for the focused window when the command is per window', () => {
+    const os = useOSStore()
+    const a = os.openWindow({ title: 'A' })
+    const b = os.openWindow({ title: 'B' })
+    const unregister = registerForWindow(a, { 'textedit.print': () => {} })
+
+    os.bringToFront(a)
+    expect(canExecute('textedit.print')).toBe(true)
+    os.bringToFront(b)
+    expect(canExecute('textedit.print')).toBe(false)
+    unregister()
+    os.bringToFront(a)
+    expect(canExecute('textedit.print')).toBe(false)
+  })
+
+  it('greys out an item whose command nothing handles, or that has none', () => {
+    register('system.showAbout', () => {})
+    expect(isItemEnabled(Menu.item('about', 'About', { command: 'system.showAbout' }))).toBe(true)
+    expect(isItemEnabled(Menu.item('about', 'About', { command: 'system.showAbout', enabled: false }))).toBe(false)
+    expect(isItemEnabled(Menu.item('find', 'Find', { command: 'textedit.find' }))).toBe(false)
+    expect(isItemEnabled(Menu.item('none', 'Nothing'))).toBe(false)
+  })
+
+  it("passes a menu item's arguments to the focused window's handler", () => {
+    const os = useOSStore()
+    const a = os.openWindow({ title: 'A' })
+    const goTo = vi.fn()
+    registerForWindow(a, { 'finder.goTo': goTo })
+    os.bringToFront(a)
+    execute('finder.goTo', { folder: 'music' })
+    expect(goTo).toHaveBeenCalledWith({ folder: 'music' })
   })
 })

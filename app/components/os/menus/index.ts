@@ -83,6 +83,17 @@ export function getAppMenuTemplate(
 }
 
 /**
+ * The menu bar's template: the focused app's menus, or the desktop's when no
+ * app is focused. Its shortcuts are the ones the keyboard runs.
+ */
+export function resolveMenuTemplate(
+  appId: string | null,
+  appTitle?: string
+): MenuTemplate {
+  return appId ? getAppMenuTemplate(appId, appTitle) : getSystemMenuTemplate();
+}
+
+/**
  * Get set of app IDs with custom menus (convention + legacy).
  */
 export function getKnownMenuApps(): Set<string> {

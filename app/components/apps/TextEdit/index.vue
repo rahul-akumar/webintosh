@@ -209,6 +209,20 @@
       <p>Choose another name, or close that window first.</p>
     </OsSheet>
 
+    <!-- Closing a document that was never saved -->
+    <OsSheet
+      v-else-if="sheet === 'close'"
+      :title="`Do you want to save the changes made to the document “${documentTitle}”?`"
+      :actions="[
+        { label: 'Don’t Save', run: discardAndClose, apart: true },
+        { label: 'Cancel', run: closeSheet },
+        { label: 'Save…', run: () => void saveAndClose(), primary: true },
+      ]"
+      @cancel="closeSheet"
+    >
+      <p>Your changes will be lost if you don’t save them.</p>
+    </OsSheet>
+
     <!-- Open: the documents in Documents, most recent first -->
     <OsSheet
       v-else-if="sheet === 'open'"
@@ -243,7 +257,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, onUnmounted, reactive, watch, nextTick } from 'vue'
-import { useOSStore } from '../../../stores/os'
+import { useOSStore, setCloseGuard } from '../../../stores/os'
 import { useDocumentsStore, cleanName, MAX_NAME_LENGTH, type DocumentInfo } from '../../../stores/documents'
 import { registerForWindow } from '../../../utils/menuCommands'
 import { sanitizeHtml } from '../../../utils/sanitizeHtml'
@@ -292,7 +306,9 @@ const fileId = ref<string | undefined>(typeof savedFileId === 'string' ? savedFi
 // stays read-only until then, so nothing typed is overwritten.
 const loading = ref(fileId.value !== undefined)
 
-const sheet = ref<null | 'save' | 'replace' | 'inUse' | 'open'>(null)
+const sheet = ref<null | 'save' | 'replace' | 'inUse' | 'open' | 'close'>(null)
+// Saving was chosen while closing: the window closes once saved.
+const closeAfterSave = ref(false)
 const saveName = ref('')
 const replaceTarget = ref<DocumentInfo | null>(null)
 const openSelection = ref<string | null>(null)
@@ -652,13 +668,24 @@ const handleDrop = (e: DragEvent) => {
 // (focusing the editor alone would put it at the start).
 let lastRange: Range | null = null
 
-const handleSelectionChange = () => {
-  updateActiveFormats()
+const rememberCaret = () => {
   const selection = document.getSelection()
   if (selection?.rangeCount && editor.value?.contains(selection.anchorNode)) {
     lastRange = selection.getRangeAt(0).cloneRange()
   }
 }
+
+const handleSelectionChange = () => {
+  updateActiveFormats()
+  rememberCaret()
+}
+
+// selectionchange arrives after the key that moved the caret: typing then
+// pressing Ctrl+S at once opens the sheet before it does. So the caret is
+// also read as a sheet opens, before the sheet takes the focus.
+watch(sheet, (now, before) => {
+  if (now && !before) rememberCaret()
+}, { flush: 'sync' })
 
 const refocusEditor = () => {
   const el = editor.value
@@ -699,7 +726,38 @@ const openSaveSheet = async () => {
 const closeSheet = () => {
   sheet.value = null
   replaceTarget.value = null
+  closeAfterSave.value = false
   refocusEditor()
+}
+
+// The document is saved: close the window if that is what saving was for.
+const saved = () => {
+  if (closeAfterSave.value) osStore.closeWindow(props.windowId)
+  else closeSheet()
+}
+
+// A saved document is kept as it changes, so only text that was never
+// saved is lost by closing.
+const hasUnsavedText = () => !fileId.value && (editor.value?.textContent ?? '').trim() !== ''
+
+/** Closing the window: asks first when its text would be lost. */
+const askBeforeClosing = (): boolean => {
+  if (!hasUnsavedText()) return false
+  if (ownWindow()?.displayState === 'minimized') osStore.restoreWindow(props.windowId)
+  else osStore.bringToFront(props.windowId)
+  replaceTarget.value = null
+  closeAfterSave.value = false
+  sheet.value = 'close'
+  return true
+}
+
+const discardAndClose = () => {
+  osStore.closeWindow(props.windowId, { force: true })
+}
+
+const saveAndClose = async () => {
+  await openSaveSheet()
+  closeAfterSave.value = true
 }
 
 const saveAs = async (name: string) => {
@@ -709,7 +767,7 @@ const saveAs = async (name: string) => {
     // The name it already has.
     autosave.cancel()
     await writeFile()
-    closeSheet()
+    saved()
     return
   }
   if (existing) {
@@ -723,7 +781,7 @@ const saveAs = async (name: string) => {
   const doc = id ? documents.get(id) : undefined
   if (!doc) return // Not saved: the store has told the user.
   link(doc)
-  closeSheet()
+  saved()
 }
 
 const replace = async () => {
@@ -732,13 +790,14 @@ const replace = async () => {
   autosave.cancel()
   if (!(await documents.write(target.id, currentHtml()))) return
   link(target)
-  closeSheet()
+  saved()
 }
 
 const flushOnHide = () => autosave.flush()
 
 // Menu commands act on the focused TextEdit window (see registerForWindow).
 let unregisterCommands: (() => void) | null = null
+const stopAskingBeforeClosing = setCloseGuard(props.windowId, askBeforeClosing)
 
 onMounted(() => {
   void restoreDocument()
@@ -797,6 +856,7 @@ onUnmounted(() => {
   document.removeEventListener('selectionchange', handleSelectionChange)
   window.removeEventListener('pagehide', flushOnHide)
   unregisterCommands?.()
+  stopAskingBeforeClosing()
 })
 </script>
 

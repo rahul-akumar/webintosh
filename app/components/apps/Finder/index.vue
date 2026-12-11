@@ -115,6 +115,7 @@ import { useDocumentsStore, type DocumentInfo } from '../../../stores/documents'
 import { registerForWindow } from '../../../utils/menuCommands'
 import { isMacPlatform, isOsShortcutModifier } from '../../../utils/shortcuts'
 import { Menu, type MenuTemplate } from '../../../types/menu'
+import { getArg } from '../../../types/commands'
 import OsSheet from '../../os/Sheet.vue'
 
 defineOptions({ name: 'FinderApp' })
@@ -330,6 +331,10 @@ onMounted(() => {
     'finder.putBack': putBackSelected,
     'finder.deleteImmediately': confirmDeleteSelected,
     'finder.emptyTrash': confirmEmptyTrash,
+    'finder.goTo': (args) => {
+      const folder = getArg<string>(args, 'folder')
+      if (folders.some((f) => f.id === folder)) selectedFolder.value = folder!
+    },
   })
 })
 

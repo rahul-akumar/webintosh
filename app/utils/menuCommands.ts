@@ -6,6 +6,7 @@ import { type CommandId, type CommandPayloads, type AnyCommandHandler, getArg } 
 import { useOSStore } from '../stores/os'
 import { useAppsStore } from '../stores/apps'
 import type { WindowId } from '../types/os'
+import type { MenuItem } from '../types/menu'
 
 // Re-export types for convenience
 export type { CommandId, CommandPayloads }
@@ -54,8 +55,10 @@ export function register<K extends CommandId>(
   registry[command] = handler as AnyCommandHandler
 }
 
+type WindowHandler = (args?: unknown) => void
+
 /** Command id -> the handler of each window that registered one. */
-const windowHandlers = new Map<CommandId, Map<WindowId, () => void>>()
+const windowHandlers = new Map<CommandId, Map<WindowId, WindowHandler>>()
 
 /**
  * Register one window's handlers, for an app that can have several windows
@@ -65,18 +68,18 @@ const windowHandlers = new Map<CommandId, Map<WindowId, () => void>>()
  */
 export function registerForWindow(
   windowId: WindowId,
-  handlers: Partial<Record<CommandId, () => void>>,
+  handlers: Partial<Record<CommandId, WindowHandler>>,
 ): () => void {
   const commands = Object.keys(handlers) as CommandId[]
   for (const command of commands) {
     let byWindow = windowHandlers.get(command)
     if (!byWindow) {
-      const handlersByWindow = new Map<WindowId, () => void>()
+      const handlersByWindow = new Map<WindowId, WindowHandler>()
       byWindow = handlersByWindow
       windowHandlers.set(command, handlersByWindow)
-      registry[command] = () => {
+      registry[command] = (args?: unknown) => {
         const focused = useOSStore().focusedId
-        if (focused !== null) handlersByWindow.get(focused)?.()
+        if (focused !== null) handlersByWindow.get(focused)?.(args)
       }
     }
     byWindow.set(windowId, handlers[command]!)
@@ -84,6 +87,31 @@ export function registerForWindow(
   return () => {
     for (const command of commands) windowHandlers.get(command)?.delete(windowId)
   }
+}
+
+/**
+ * True when running the command would do something: it has a handler, and
+ * for a per-window command (registerForWindow), the focused window has one.
+ * Menus grey out the items that would do nothing.
+ */
+export function canExecute(command: CommandId): boolean {
+  const byWindow = windowHandlers.get(command)
+  if (byWindow) {
+    const focused = useOSStore().focusedId
+    return focused !== null && byWindow.has(focused)
+  }
+  return typeof registry[command] === 'function'
+}
+
+/** Whether a menu item can be chosen now. */
+export function isItemEnabled(item: MenuItem): boolean {
+  return item.enabled !== false && item.command !== undefined && canExecute(item.command)
+}
+
+/** Run a menu item's command, as choosing it does. */
+export function executeItem(item: MenuItem): void {
+  if (!item.command) return
+  ;(execute as (command: CommandId, args?: unknown) => void)(item.command, item.args)
 }
 
 /**
@@ -114,6 +142,16 @@ export function registerDefaultCommands(): void {
     const os = useOSStore()
     const f = os.focused
     if (f) os.toggleMinimize(f.id)
+  })
+
+  // The next window in stacking order comes to the front.
+  register('os.cycleWindows', () => {
+    const os = useOSStore()
+    const list = os.orderedWindows
+    if (list.length === 0) return
+    const idx = os.focusedId !== null ? list.findIndex((w) => w.id === os.focusedId) : -1
+    const next = list[(idx + 1) % list.length]
+    if (next) os.bringToFront(next.id)
   })
 
   register('os.maximizeFocused', () => {

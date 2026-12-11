@@ -102,6 +102,21 @@ function newTabId(): string {
 /**
  * Main OS store - orchestrates sub-stores for drag, menu, and session.
  */
+/**
+ * Windows whose app asks before closing (TextEdit, with unsaved text). The
+ * guard returns true when it has taken over: the window stays open and the
+ * app asks the user, closing it later with closeWindow(id, { force: true }).
+ */
+const closeGuards = new Map<WindowId, () => boolean>()
+
+/** Ask before closing this window; returns the function that stops asking. */
+export function setCloseGuard(id: WindowId, guard: () => boolean): () => void {
+  closeGuards.set(id, guard)
+  return () => {
+    if (closeGuards.get(id) === guard) closeGuards.delete(id)
+  }
+}
+
 export const useOSStore = defineStore('os', {
   state: (): OSState => ({
     windows: [],
@@ -481,7 +496,8 @@ export const useOSStore = defineStore('os', {
       return w.id
     },
 
-    closeWindow(id: WindowId): void {
+    closeWindow(id: WindowId, options: { force?: boolean } = {}): void {
+      if (!options.force && closeGuards.get(id)?.()) return
       const dragStore = useDragStore()
       if (dragStore.isInteractingWith(id)) {
         dragStore.endInteraction()

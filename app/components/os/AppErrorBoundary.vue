@@ -4,7 +4,7 @@
     <p class="app-crash-title">{{ name }} quit unexpectedly.</p>
     <p class="app-crash-detail">{{ detail }}</p>
     <div class="app-crash-actions">
-      <button type="button" class="app-crash-button" @click="store.closeWindow(windowId)">Close</button>
+      <button type="button" class="app-crash-button" @click="store.closeWindow(windowId, { force: true })">Close</button>
       <button v-if="needsReload" type="button" class="app-crash-button primary" @click="reload">Reload</button>
       <button v-else type="button" class="app-crash-button primary" @click="reopen">Reopen</button>
     </div>

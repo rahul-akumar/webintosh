@@ -1,7 +1,10 @@
 import { onMounted, onUnmounted } from 'vue'
 import { useOSStore } from '../stores/os'
 import { useOverlayStore } from '../stores/overlay'
-import { execute, registerDefaultCommands } from '../utils/menuCommands'
+import { useAppsStore } from '../stores/apps'
+import { execute, executeItem, isItemEnabled, registerDefaultCommands } from '../utils/menuCommands'
+import { findAcceleratorItem } from '../utils/accelerators'
+import { resolveMenuTemplate } from '../components/os/menus'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 
 /**
@@ -20,7 +23,8 @@ function getTouchPosition(e: TouchEvent): { clientX: number; clientY: number } |
 export function useWindowEvents() {
   const store = useOSStore()
   const overlay = useOverlayStore()
-  const { isModifierPressed } = useKeyboardShortcuts()
+  const apps = useAppsStore()
+  const { isMac, isModifierPressed } = useKeyboardShortcuts()
 
   let resizeTimer: number | undefined
 
@@ -84,15 +88,28 @@ export function useWindowEvents() {
     }, 100)
   }
 
-  // --- Window cycling ---
+  // --- Menu shortcuts ---
 
-  function cycleWindowsForward() {
-    const list = store.orderedWindows
-    if (list.length === 0) return
-    const focusedId = store.focusedId ?? null
-    const idx = focusedId != null ? list.findIndex(w => w.id === focusedId) : -1
-    const next = list[(idx + 1) % list.length]
-    if (next) store.bringToFront(next.id)
+  /**
+   * Runs the menu bar item whose shortcut was pressed; true when the key was
+   * a menu shortcut. A greyed item does nothing, as on a Mac, and its key is
+   * left to the browser (on macOS, Ctrl+F in a text field moves the caret).
+   * Keys a field has already handled (TextEdit's own Ctrl+B) and keys typed
+   * in a sheet (Ctrl+B in a name field must not bold the document behind
+   * it) are not menu shortcuts.
+   */
+  function runMenuShortcut(e: KeyboardEvent): boolean {
+    if (e.defaultPrevented) return false
+    if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return false
+    const appId = store.activeAppId
+    const template = resolveMenuTemplate(appId, appId ? apps.registry[appId]?.title : undefined)
+    const item = findAcceleratorItem(template, e, isMac.value)
+    if (!item) return false
+    if (isItemEnabled(item)) {
+      executeItem(item)
+      e.preventDefault()
+    }
+    return true
   }
 
   // --- Keyboard handler ---
@@ -146,6 +163,9 @@ export function useWindowEvents() {
     // undo in every text field.
     if (!isModifierPressed(e)) return
 
+    if (runMenuShortcut(e)) return
+
+    // The OS's own shortcuts, for the windows whose menus don't list them.
     const k = e.key.toLowerCase()
     switch (k) {
       case 'n': {
@@ -181,7 +201,7 @@ export function useWindowEvents() {
         break
       }
       case '`': {
-        cycleWindowsForward()
+        execute('os.cycleWindows')
         e.preventDefault()
         break
       }
@@ -250,7 +270,4 @@ export function useWindowEvents() {
     if (resizeTimer) window.clearTimeout(resizeTimer)
   })
 
-  return {
-    cycleWindowsForward
-  }
 }

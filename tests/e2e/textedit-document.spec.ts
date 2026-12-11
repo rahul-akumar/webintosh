@@ -125,11 +125,12 @@ test('each document keeps its own text', async ({ page }) => {
   await expect(docs(page).locator('.editor')).toHaveText(['first document', 'second document'])
 })
 
-test('closing a document discards its text', async ({ page }) => {
+test("closing a document without saving discards its text", async ({ page }) => {
   await boot(page)
   const win = await openTextEdit(page)
   await typeInto(win, 'throwaway')
   await win.locator('.os-window-control.close').click()
+  await win.locator('.os-sheet').getByRole('button', { name: 'Don’t Save', exact: true }).click()
   await expect(docs(page)).toHaveCount(0)
 
   await reload(page)

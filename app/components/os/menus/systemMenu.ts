@@ -28,8 +28,10 @@ export function createSystemMenuTemplate(): MenuTemplate {
 
     // File
     Menu.section('file', 'File', [
+      // A new window of the focused app (System Settings, About), or a
+      // blank one from the desktop.
       Menu.item('file.openWindow', 'Open Window', {
-        command: 'os.openWindow',
+        command: 'app.newWindow',
         accel: { key: 'N', alt: true }
       }),
       Menu.item('file.shortcuts', 'Shortcuts', {
@@ -71,10 +73,9 @@ export function createSystemMenuTemplate(): MenuTemplate {
         command: 'os.closeFocused',
         accel: { key: 'W', alt: true }
       }),
-      // Displayed for awareness; actual cycling wired in Phase 5 keyboard layer
       Menu.item('window.cycle', 'Cycle Windows', {
-        accel: { key: '`', alt: true },
-        enabled: false
+        command: 'os.cycleWindows',
+        accel: { key: '`', alt: true }
       })
     ]),
 

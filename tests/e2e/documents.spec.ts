@@ -289,10 +289,11 @@ test('Empty Trash asks, then erases everything in the Trash', async ({ page }) =
     await close(doc)
   }
   const finder = await openFinder(page)
+  const mod = await osModifier(page)
   await finder.locator('.finder-files').click({ position: { x: 5, y: 5 } })
   for (const name of ['One', 'Two']) {
     await file(finder, name).click()
-    await page.keyboard.press(process.platform === 'darwin' ? 'Control+Backspace' : 'Alt+Backspace')
+    await page.keyboard.press(`${mod}+Backspace`)
   }
   await expect(fileNames(finder)).toHaveCount(0)
 
@@ -363,4 +364,178 @@ test('a document saved in one tab shows in Finder in another', async ({ context 
   await type(doc, 'shared')
   await save(a, doc, 'Shared')
   await expect(fileNames(finder)).toHaveText(['Shared'])
+})
+
+// --- Keyboard shortcuts and closing unsaved documents ---
+
+/** The OS's shortcut modifier: Ctrl on macOS, Alt elsewhere. */
+async function osModifier(page: Page) {
+  return (await page.evaluate(() => /mac/i.test(navigator.platform))) ? 'Control' : 'Alt'
+}
+
+const menuItem = (page: Page, section: string, item: string) =>
+  page.locator('.menu-left').getByText(section, { exact: true }).click()
+    .then(() => page.locator('.menu-dropdown').first().locator('.menu-item', { has: page.getByText(item, { exact: true }) }))
+
+test('the File menu shortcuts save and open documents', async ({ page }) => {
+  await boot(page)
+  const mod = await osModifier(page)
+  const doc = await newTextEdit(page)
+  await type(doc, 'One')
+
+  // Save, the first time, asks for a name.
+  await page.keyboard.press(`${mod}+s`)
+  await expect(sheet(doc).locator('input')).toBeFocused()
+  await page.keyboard.type('Keys')
+  await page.keyboard.press('Enter')
+  await expect(sheet(doc)).toHaveCount(0)
+  await expect(doc.locator('.os-window-title')).toHaveText('Keys')
+
+  // Then it just saves.
+  await page.keyboard.type(' two')
+  await page.keyboard.press(`${mod}+s`)
+  await page.waitForTimeout(200)
+  await expect(sheet(doc)).toHaveCount(0)
+
+  // Save As asks for a new name, offering the current one.
+  await page.keyboard.press(`${mod}+Shift+s`)
+  await expect(sheet(doc).locator('input')).toHaveValue('Keys')
+  await page.keyboard.press('Escape')
+  await expect(sheet(doc)).toHaveCount(0)
+
+  // Open lists the documents.
+  await page.keyboard.press(`${mod}+o`)
+  await expect(sheet(doc).getByRole('option')).toHaveCount(1)
+  await expect(sheet(doc).getByRole('option')).toContainText('Keys')
+  await page.keyboard.press('Escape')
+  await expect(sheet(doc)).toHaveCount(0)
+
+  // None of the shortcuts typed into the document, and typing carries on
+  // where it was.
+  await page.keyboard.type('!')
+  await expect(doc.locator('.editor')).toHaveText('One two!')
+})
+
+test('menus show the shortcuts that work, and grey out what does nothing', async ({ page }) => {
+  await boot(page)
+  const isMac = (await osModifier(page)) === 'Control'
+  await newTextEdit(page)
+
+  const save = await menuItem(page, 'File', 'Save')
+  await expect(save.locator('.accel')).toHaveText(isMac ? '⌃S' : 'Alt+S')
+  await expect(save).toHaveAttribute('aria-disabled', 'false')
+  await page.keyboard.press('Escape')
+
+  // Copy and Undo are the browser's own keys.
+  const copy = await menuItem(page, 'Edit', 'Copy')
+  await expect(copy.locator('.accel')).toHaveText(isMac ? '⌘C' : 'Ctrl+C')
+  await page.keyboard.press('Escape')
+
+  // Find isn't built yet.
+  const find = await menuItem(page, 'Edit', 'Find…')
+  await expect(find).toHaveAttribute('aria-disabled', 'true')
+  await expect(find).toHaveClass(/disabled/)
+})
+
+test('a sheet keeps the menu shortcuts from acting on the document behind it', async ({ page }) => {
+  await boot(page)
+  const mod = await osModifier(page)
+  const doc = await newTextEdit(page)
+  await type(doc, 'plain')
+  await page.keyboard.press(`${mod}+s`)
+  await expect(sheet(doc).locator('input')).toBeFocused()
+
+  // Bold, typed in the name field, must not bold the document.
+  await page.keyboard.press(`${mod}+b`)
+  await page.keyboard.press('Escape')
+  await expect(sheet(doc)).toHaveCount(0)
+  await page.keyboard.type(' text')
+  await expect(doc.locator('.editor')).toHaveText('plain text')
+  expect(await doc.locator('.editor').evaluate((el) => el.querySelector('b, strong') === null)).toBe(true)
+})
+
+test('closing a document that was never saved asks first', async ({ page }) => {
+  await boot(page)
+  const mod = await osModifier(page)
+  const doc = await newTextEdit(page)
+  await type(doc, 'Draft')
+
+  await doc.locator('.os-window-control.close').click()
+  await expect(sheet(doc).locator('.os-sheet-title')).toHaveText('Do you want to save the changes made to the document “Untitled”?')
+  await expect(button(doc, 'Save…')).toBeFocused()
+
+  // Cancel keeps the window and its text, and typing carries on.
+  await button(doc, 'Cancel').click()
+  await expect(sheet(doc)).toHaveCount(0)
+  await page.keyboard.type(' one')
+  await expect(doc.locator('.editor')).toHaveText('Draft one')
+
+  // Closing from the keyboard asks too; Escape cancels.
+  await page.keyboard.press(`${mod}+w`)
+  await expect(sheet(doc).locator('.os-sheet-title')).toContainText('Do you want to save')
+  await page.keyboard.press('Escape')
+  await expect(sheet(doc)).toHaveCount(0)
+  await expect(doc).toHaveCount(1)
+
+  // Don't Save closes it, and nothing is saved.
+  await doc.locator('.os-window-control.close').click()
+  await button(doc, 'Don’t Save').click()
+  await expect(textEditWindows(page)).toHaveCount(0)
+  const finder = await openFinder(page)
+  await expect(finder.locator('.finder-empty')).toBeVisible()
+  await expect(fileNames(finder)).toHaveCount(0)
+})
+
+test('Save while closing names the document, saves it, then closes the window', async ({ page }) => {
+  await boot(page)
+  const doc = await newTextEdit(page)
+  await type(doc, 'Keep me')
+
+  // Cancelling the name keeps the window open.
+  await doc.locator('.os-window-control.close').click()
+  await button(doc, 'Save…').click()
+  await expect(sheet(doc).locator('input')).toBeFocused()
+  await button(doc, 'Cancel').click()
+  await expect(sheet(doc)).toHaveCount(0)
+  await expect(doc).toHaveCount(1)
+
+  await doc.locator('.os-window-control.close').click()
+  await button(doc, 'Save…').click()
+  await sheet(doc).locator('input').fill('Kept')
+  await sheet(doc).locator('input').press('Enter')
+  await expect(textEditWindows(page)).toHaveCount(0)
+
+  const finder = await openFinder(page)
+  await expect(fileNames(finder)).toHaveText(['Kept'])
+  await file(finder, 'Kept').dblclick()
+  await expect(titled(page, 'Kept').locator('.editor')).toHaveText('Keep me')
+})
+
+test('an empty document, or a saved one, closes without asking', async ({ page }) => {
+  await boot(page)
+  const empty = await newTextEdit(page)
+  await close(empty)
+
+  const doc = await newTextEdit(page)
+  await type(doc, 'Saved text')
+  await save(page, doc, 'Saved')
+  await type(doc, ' and edited')
+  await close(doc)
+  const finder = await openFinder(page)
+  await file(finder, 'Saved').dblclick()
+  await expect(titled(page, 'Saved').locator('.editor')).toHaveText('Saved text and edited')
+})
+
+test("Finder's Go menu and its shortcuts open its folders", async ({ page }) => {
+  await boot(page)
+  const mod = await osModifier(page)
+  const finder = await openFinder(page)
+  await expect(finder.locator('.toolbar-title')).toHaveText('Documents')
+
+  await page.keyboard.press(`${mod}+Shift+a`)
+  await expect(finder.locator('.toolbar-title')).toHaveText('Applications')
+  await menu(page, 'Go', 'Music')
+  await expect(finder.locator('.toolbar-title')).toHaveText('Music')
+  await page.keyboard.press(`${mod}+Shift+o`)
+  await expect(finder.locator('.toolbar-title')).toHaveText('Documents')
 })
