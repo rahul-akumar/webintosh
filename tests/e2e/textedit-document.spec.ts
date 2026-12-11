@@ -56,7 +56,7 @@ async function typeInto(win: Locator, text: string) {
 async function saveAs(page: Page, win: Locator, name: string) {
   await win.locator('.editor').click()
   await menu(page, 'File', 'Save As…')
-  const input = win.locator('.modal input')
+  const input = win.locator('.os-sheet input')
   await expect(input).toBeVisible()
   await input.fill(name)
   await input.press('Enter')
@@ -110,7 +110,7 @@ test('a renamed document keeps its name and text after a reload', async ({ page 
   // The name is the document's own again, not just the window's.
   await restored.locator('.editor').click()
   await menu(page, 'File', 'Save As…')
-  await expect(restored.locator('.modal input')).toHaveValue('Notes')
+  await expect(restored.locator('.os-sheet input')).toHaveValue('Notes')
 })
 
 test('each document keeps its own text', async ({ page }) => {
@@ -147,7 +147,7 @@ test('File > Save As… names the document being used, not the newest one', asyn
 
   await saveAs(page, first, 'First')
   await expect(second.locator('.os-window-title')).toHaveText('Untitled')
-  await expect(second.locator('.modal')).toHaveCount(0)
+  await expect(second.locator('.os-sheet')).toHaveCount(0)
 })
 
 test('menu commands still work after the newest document is closed', async ({ page }) => {

@@ -472,6 +472,8 @@ export const useOSStore = defineStore('os', {
         closable: partial?.closable ?? true,
         displayState: 'normal',
         animationState: 'none',
+        metadata: partial?.metadata,
+        appState: partial?.appState,
       }
       this.windows.push(w)
       this.bringToFront(w.id)

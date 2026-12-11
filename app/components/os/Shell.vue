@@ -59,6 +59,7 @@
 <script setup lang="ts">
 import { useOSStore } from "../../stores/os";
 import { useAppsStore } from "../../stores/apps";
+import { useDocumentsStore } from "../../stores/documents";
 import { onMounted, computed } from "vue";
 import { registerDefaultCommands } from "../../utils/menuCommands";
 import { appRegistry } from "../../config/apps";
@@ -76,6 +77,7 @@ defineOptions({ name: "OsShell" });
 
 const store = useOSStore();
 const apps = useAppsStore();
+const documents = useDocumentsStore();
 useCrossTabSync();
 
 // Parse wallpaper data
@@ -131,6 +133,9 @@ onMounted(() => {
 
   // Apply saved theme
   store.initTheme();
+
+  // Saved documents, for Finder and TextEdit.
+  void documents.load();
 
   // Load persisted session first
 

@@ -100,6 +100,11 @@ export interface CommandPayloads {
   'finder.toggleIconPreview': undefined
   'finder.goTo': { path: string }
   'finder.bringAllToFront': undefined
+  'finder.open': undefined
+  'finder.moveToTrash': undefined
+  'finder.putBack': undefined
+  'finder.deleteImmediately': undefined
+  'finder.emptyTrash': undefined
 
   // Help commands
   'help.showFinderHelp': undefined
@@ -244,6 +249,11 @@ const VALID_COMMANDS: ReadonlySet<string> = new Set<CommandId>([
   'finder.toggleIconPreview',
   'finder.goTo',
   'finder.bringAllToFront',
+  'finder.open',
+  'finder.moveToTrash',
+  'finder.putBack',
+  'finder.deleteImmediately',
+  'finder.emptyTrash',
   // Help commands
   'help.showFinderHelp',
   'help.shareApp',

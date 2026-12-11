@@ -160,7 +160,7 @@
     <div 
       ref="editor"
       class="editor"
-      contenteditable="true"
+      :contenteditable="!loading"
       spellcheck="true"
       data-placeholder="Start typing..."
       :style="{ zoom: `${currentZoom}%` }"
@@ -172,42 +172,83 @@
       @drop="handleDrop"
     />
 
-    <!-- Save Modal -->
-    <div v-if="showSaveModal" class="modal-overlay" @click.self="closeSaveModal">
-      <div class="modal">
-        <div class="modal-header">
-          <h3>Save File</h3>
-          <button class="modal-close" @click="closeSaveModal">×</button>
-        </div>
-        <div class="modal-body">
-          <label for="filename">Save as:</label>
-          <div class="filename-input-wrapper">
-            <input 
-              id="filename"
-              ref="saveInput"
-              v-model="saveFilename"
-              type="text"
-              placeholder="Untitled"
-              @keyup.enter="saveDocument"
-              @keyup.escape="closeSaveModal"
-            >
-            <span class="filename-extension">.md</span>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button class="modal-button cancel" @click="closeSaveModal">Cancel</button>
-          <button class="modal-button save" @click="saveDocument">Save</button>
-        </div>
-      </div>
-    </div>
+    <!-- Save: name a new document, or confirm replacing one -->
+    <OsSheet
+      v-if="sheet === 'save'"
+      title="Save"
+      :actions="[
+        { label: 'Cancel', run: closeSheet },
+        { label: 'Save', run: () => void saveAs(saveName), primary: true },
+      ]"
+      @cancel="closeSheet"
+    >
+      <label>
+        Save As:
+        <input v-model="saveName" type="text" placeholder="Untitled" :maxlength="MAX_NAME_LENGTH" spellcheck="false">
+      </label>
+    </OsSheet>
+
+    <OsSheet
+      v-else-if="sheet === 'replace' && replaceTarget"
+      :title="`“${replaceTarget.name}” already exists. Do you want to replace it?`"
+      :actions="[
+        { label: 'Cancel', run: () => (sheet = 'save') },
+        { label: 'Replace', run: () => void replace(), primary: true },
+      ]"
+      @cancel="sheet = 'save'"
+    >
+      <p>A document with the same name is already in Documents. Replacing it overwrites its contents.</p>
+    </OsSheet>
+
+    <OsSheet
+      v-else-if="sheet === 'inUse' && replaceTarget"
+      :title="`“${replaceTarget.name}” is open in another window.`"
+      :actions="[{ label: 'OK', run: () => (sheet = 'save'), primary: true }]"
+      @cancel="sheet = 'save'"
+    >
+      <p>Choose another name, or close that window first.</p>
+    </OsSheet>
+
+    <!-- Open: the documents in Documents, most recent first -->
+    <OsSheet
+      v-else-if="sheet === 'open'"
+      title="Open"
+      :actions="[
+        { label: 'Cancel', run: closeSheet },
+        { label: 'Open', run: () => openSelected(), primary: true, disabled: !openSelection },
+      ]"
+      @cancel="closeSheet"
+    >
+      <ul v-if="documents.recent.length" class="open-list" role="listbox" aria-label="Documents">
+        <li
+          v-for="doc in documents.recent"
+          :key="doc.id"
+          role="option"
+          :aria-selected="openSelection === doc.id"
+          :tabindex="openSelection === doc.id ? 0 : -1"
+          :class="['open-item', { selected: openSelection === doc.id }]"
+          @click="openSelection = doc.id"
+          @dblclick="openSelection = doc.id; openSelected()"
+          @keydown.down.prevent="moveOpenSelection(1)"
+          @keydown.up.prevent="moveOpenSelection(-1)"
+        >
+          <span class="open-item-name">{{ doc.name }}</span>
+          <span class="open-item-date">{{ formatDate(doc.modifiedAt) }}</span>
+        </li>
+      </ul>
+      <p v-else>No documents yet. Documents you save appear here and in Finder.</p>
+    </OsSheet>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, reactive, watch, nextTick } from 'vue'
+import { ref, onMounted, onBeforeUnmount, onUnmounted, reactive, watch, nextTick } from 'vue'
 import { useOSStore } from '../../../stores/os'
+import { useDocumentsStore, cleanName, MAX_NAME_LENGTH, type DocumentInfo } from '../../../stores/documents'
 import { registerForWindow } from '../../../utils/menuCommands'
 import { sanitizeHtml } from '../../../utils/sanitizeHtml'
+import { debounce } from '../../../utils/debounce'
+import OsSheet from '../../os/Sheet.vue'
 
 defineOptions({ name: 'TextEditApp' })
 
@@ -241,9 +282,20 @@ const ownWindow = () => osStore.windows.find(w => w.id === props.windowId)
 // The window title is the document's name, saved with the window, so a
 // restored document gets its name back from it.
 const documentTitle = ref(ownWindow()?.title || 'Untitled')
-const showSaveModal = ref(false)
-const saveFilename = ref('')
-const saveInput = ref<HTMLInputElement>()
+const documents = useDocumentsStore()
+
+// The saved document this window shows, if it has been saved. Kept in the
+// window's appState, so a reload reopens the same document.
+const savedFileId = ownWindow()?.appState?.fileId
+const fileId = ref<string | undefined>(typeof savedFileId === 'string' ? savedFileId : undefined)
+// A saved document's text is read from storage after mounting; the editor
+// stays read-only until then, so nothing typed is overwritten.
+const loading = ref(fileId.value !== undefined)
+
+const sheet = ref<null | 'save' | 'replace' | 'inUse' | 'open'>(null)
+const saveName = ref('')
+const replaceTarget = ref<DocumentInfo | null>(null)
+const openSelection = ref<string | null>(null)
 
 // Update window title when document title changes
 watch(documentTitle, (newTitle) => {
@@ -254,18 +306,66 @@ watch(documentTitle, (newTitle) => {
   }
 })
 
-// The document's text is kept with its window (OSWindowModel.appState), so
-// it survives a reload and goes when the window is closed.
+const currentHtml = () => editor.value?.innerHTML ?? ''
+
+// A saved document is saved again as it changes, as on a Mac.
+const autosave = debounce(() => void writeFile(), 400)
+
+/**
+ * Write the text to the saved document; if it was deleted, keep it unsaved
+ * instead. The text is read when called, before any waiting: by then the
+ * window may be closing.
+ */
+const writeFile = async (html = currentHtml()) => {
+  const id = fileId.value
+  if (!id) return
+  await documents.load()
+  if (await documents.write(id, html)) return
+  // Deleted (emptied from the Trash) while open: keep the text with the
+  // window, unsaved, so Save asks for a name again.
+  if (!documents.get(id) && fileId.value === id) unlink()
+}
+
+/** This window's text is now the saved document id. */
+const link = (doc: DocumentInfo) => {
+  fileId.value = doc.id
+  documentTitle.value = doc.name
+  osStore.setAppState(props.windowId, { fileId: doc.id })
+}
+
+const unlink = () => {
+  fileId.value = undefined
+  keepUnsaved()
+}
+
+// An unsaved document's text is kept with its window
+// (OSWindowModel.appState), so it survives a reload and goes when the
+// window is closed.
+const keepUnsaved = () => {
+  osStore.setAppState(props.windowId, { html: currentHtml() })
+}
+
 const keepDocument = () => {
-  if (!editor.value) return
-  osStore.setAppState(props.windowId, { html: editor.value.innerHTML })
+  if (fileId.value) autosave()
+  else keepUnsaved()
 }
 
 // Storage is untrusted (it can be edited, or written by an older version),
 // so restored text is cleaned like pasted text.
-const restoreDocument = () => {
+const show = (html: string) => {
+  if (editor.value) editor.value.innerHTML = sanitizeHtml(html)
+}
+
+const restoreDocument = async () => {
+  if (fileId.value) {
+    const html = await documents.read(fileId.value)
+    if (html !== null) show(html)
+    else unlink() // Deleted since: an empty, unsaved document of the same name.
+    loading.value = false
+    return
+  }
   const html = ownWindow()?.appState?.html
-  if (editor.value && typeof html === 'string') editor.value.innerHTML = sanitizeHtml(html)
+  if (typeof html === 'string') show(html)
 }
 
 // Command handlers for menu items
@@ -374,8 +474,41 @@ const handlePrint = () => {
   window.print()
 }
 
-const handleOpen = () => {
-  // TODO: Implement file open functionality
+const handleOpen = async () => {
+  await documents.load()
+  openSelection.value = documents.recent[0]?.id ?? null
+  sheet.value = 'open'
+}
+
+const moveOpenSelection = (step: number) => {
+  const list = documents.recent
+  const at = list.findIndex((d) => d.id === openSelection.value)
+  const next = list[Math.min(list.length - 1, Math.max(0, at + step))]
+  if (!next) return
+  openSelection.value = next.id
+  nextTick(() => editor.value?.parentElement?.querySelector<HTMLElement>('.open-item.selected')?.focus())
+}
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const formatDate = (ms: number) => dateFormat.format(ms)
+
+/**
+ * Open the chosen document: here, when this window is an empty untitled
+ * one, as on a Mac; otherwise in its own window.
+ */
+const openSelected = () => {
+  const doc = openSelection.value ? documents.get(openSelection.value) : undefined
+  closeSheet()
+  if (!doc) return
+  const alreadyOpen = osStore.windows.some((w) => w.appId === 'textedit' && w.appState?.fileId === doc.id)
+  const blank = !fileId.value && documentTitle.value === 'Untitled' && !editor.value?.textContent?.trim()
+  if (alreadyOpen || !blank) {
+    documents.openInTextEdit(doc.id)
+    return
+  }
+  link(doc)
+  loading.value = true
+  void restoreDocument()
 }
 
 const format = (command: string, value?: string) => {
@@ -515,50 +648,101 @@ const handleDrop = (e: DragEvent) => {
 }
 
 // Handle selection changes
+// Where the caret last was in this document, to put it back after a sheet
+// (focusing the editor alone would put it at the start).
+let lastRange: Range | null = null
+
 const handleSelectionChange = () => {
   updateActiveFormats()
+  const selection = document.getSelection()
+  if (selection?.rangeCount && editor.value?.contains(selection.anchorNode)) {
+    lastRange = selection.getRangeAt(0).cloneRange()
+  }
 }
 
+const refocusEditor = () => {
+  const el = editor.value
+  if (!el) return
+  el.focus()
+  const selection = document.getSelection()
+  if (!selection) return
+  if (lastRange && el.contains(lastRange.startContainer)) {
+    selection.removeAllRanges()
+    selection.addRange(lastRange)
+  } else {
+    selection.selectAllChildren(el)
+    selection.collapseToEnd()
+  }
+}
+
+// Save: a saved document is written now; a new one asks for a name.
 const handleSaveCommand = () => {
-  openSaveModal()
+  if (fileId.value) {
+    autosave.cancel()
+    void writeFile()
+    return
+  }
+  openSaveSheet()
 }
 
+// Save As: always asks, and saves a new document under the name given.
 const handleSaveAs = () => {
-  openSaveModal()
+  openSaveSheet()
 }
 
-const openSaveModal = () => {
-  showSaveModal.value = true
-  saveFilename.value = documentTitle.value === 'Untitled' ? '' : documentTitle.value
-  nextTick(() => {
-    saveInput.value?.focus()
-    saveInput.value?.select()
-  })
+const openSaveSheet = async () => {
+  await documents.load()
+  saveName.value = documentTitle.value === 'Untitled' && !fileId.value ? '' : documentTitle.value
+  sheet.value = 'save'
 }
 
-const closeSaveModal = () => {
-  showSaveModal.value = false
-  saveFilename.value = ''
+const closeSheet = () => {
+  sheet.value = null
+  replaceTarget.value = null
+  refocusEditor()
 }
 
-const saveDocument = () => {
-  const filename = saveFilename.value.trim() || 'Untitled'
-  const fullFilename = filename.endsWith('.md') ? filename : `${filename}.md`
-  
-  // Remove extension for title display
-  const titleWithoutExt = fullFilename.replace(/\.(md|txt|rtf|html)$/i, '')
-  documentTitle.value = titleWithoutExt
-  
-  // TODO: Implement actual save logic when filesystem is available
-  
-  closeSaveModal()
+const saveAs = async (name: string) => {
+  const clean = cleanName(name)
+  const existing = documents.named(clean)
+  if (existing && existing.id === fileId.value) {
+    // The name it already has.
+    autosave.cancel()
+    await writeFile()
+    closeSheet()
+    return
+  }
+  if (existing) {
+    replaceTarget.value = existing
+    const openElsewhere = osStore.windows.some((w) => w.id !== props.windowId && w.appState?.fileId === existing.id)
+    sheet.value = openElsewhere ? 'inUse' : 'replace'
+    return
+  }
+  autosave.cancel()
+  const id = await documents.create(clean, currentHtml())
+  const doc = id ? documents.get(id) : undefined
+  if (!doc) return // Not saved: the store has told the user.
+  link(doc)
+  closeSheet()
 }
+
+const replace = async () => {
+  const target = replaceTarget.value
+  if (!target) return
+  autosave.cancel()
+  if (!(await documents.write(target.id, currentHtml()))) return
+  link(target)
+  closeSheet()
+}
+
+const flushOnHide = () => autosave.flush()
 
 // Menu commands act on the focused TextEdit window (see registerForWindow).
 let unregisterCommands: (() => void) | null = null
 
 onMounted(() => {
-  restoreDocument()
+  void restoreDocument()
+  window.addEventListener('pagehide', flushOnHide)
 
   unregisterCommands = registerForWindow(props.windowId, {
     'textedit.save': handleSaveCommand,
@@ -604,9 +788,14 @@ onMounted(() => {
   updateActiveFormats()
 })
 
+// Closing the window keeps the last edits of a saved document: written
+// while the editor, and so its text, is still there.
+onBeforeUnmount(() => autosave.flush())
+
 onUnmounted(() => {
   // Clean up event listeners
   document.removeEventListener('selectionchange', handleSelectionChange)
+  window.removeEventListener('pagehide', flushOnHide)
   unregisterCommands?.()
 })
 </script>
@@ -804,145 +993,50 @@ onUnmounted(() => {
   }
 }
 
-/* Modal Styles */
-.modal-overlay {
-  position: absolute; /* Changed from fixed to absolute */
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000; /* Reduced from 10000 since it's now within the window */
+/* Open sheet */
+.open-list {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--bg-input);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--bevel-sunken-thin);
 }
 
-.modal {
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
-  width: 400px;
-  max-width: 90%; /* Changed from 90vw to 90% to be relative to container */
-}
-
-.modal-header {
+.open-item {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid #e5e5e5;
+  gap: 12px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  cursor: default;
 }
 
-.modal-header h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.modal-close {
-  background: none;
-  border: none;
-  font-size: 24px;
-  cursor: pointer;
-  color: #666;
-  padding: 0;
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.modal-close:hover {
-  color: #333;
-}
-
-.modal-body {
-  padding: 20px;
-}
-
-.modal-body label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 14px;
-  color: #333;
-}
-
-.modal-body input {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid #d1d1d1;
-  border-radius: 4px;
-  font-size: 14px;
+.open-item:focus {
   outline: none;
 }
 
-.modal-body input:focus {
-  border-color: #007AFF;
-  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+.open-item.selected {
+  background: var(--bg-selection);
+  color: var(--text-selection);
 }
 
-.filename-input-wrapper {
-  display: flex;
-  align-items: center;
-  border: 1px solid #d1d1d1;
-  border-radius: 4px;
-  padding: 8px 12px;
-  background: white;
+.open-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.filename-input-wrapper input {
-  border: none;
-  padding: 0;
-  margin: 0;
-  width: 100%;
-  font-size: 14px;
+.open-item-date {
+  flex-shrink: 0;
+  color: var(--text-secondary);
 }
 
-.filename-input-wrapper input:focus {
-  outline: none;
-}
-
-.filename-extension {
-  margin-left: 8px;
-  font-size: 14px;
-  color: #666;
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 16px 20px;
-  border-top: 1px solid #e5e5e5;
-}
-
-.modal-button {
-  padding: 6px 16px;
-  border-radius: 4px;
-  font-size: 14px;
-  cursor: pointer;
-  border: 1px solid #d1d1d1;
-  background: white;
-  color: #333;
-}
-
-.modal-button:hover {
-  background: #f5f5f5;
-}
-
-.modal-button.save {
-  background: #007AFF;
-  color: white;
-  border-color: #007AFF;
-}
-
-.modal-button.save:hover {
-  background: #0051D5;
-}
-
-.modal-button.cancel {
-  background: #f5f5f5;
+.open-item.selected .open-item-date {
+  color: inherit;
+  opacity: 0.8;
 }
 </style>
