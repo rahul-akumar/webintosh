@@ -430,4 +430,26 @@ function onFocus() {
               width 0.2s cubic-bezier(0.16, 1, 0.3, 1),
               height 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Reduce motion: minimize and restore fade in place (FADE_ANIMATION_MS in
+   the OS store); maximize and snap skip their states, so jump. */
+@media (prefers-reduced-motion: reduce) {
+  .os-window.minimizing {
+    animation: window-fade-out 0.15s ease-out forwards;
+  }
+
+  .os-window.restoring {
+    animation: window-fade-in 0.15s ease-out forwards;
+  }
+}
+
+@keyframes window-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes window-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 </style>

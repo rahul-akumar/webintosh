@@ -253,6 +253,74 @@ describe('stores/os - minimize / restore / maximize', () => {
   })
 })
 
+describe('stores/os - reduce motion', () => {
+  const FADE_ANIMATION_MS = 150
+  const savedRect = (id: number) =>
+    JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION)!).windows.find((w: { id: number }) => w.id === id).rect
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+    }))
+    // Nothing may wait for a frame: fail loudly if something does.
+    vi.stubGlobal('requestAnimationFrame', () => {
+      throw new Error('requestAnimationFrame called under reduce motion')
+    })
+  })
+
+  it('maximize and unmaximize land at once, with no animation state, and are saved', () => {
+    const os = useOSStore()
+    const id = os.openWindow({ rect: { x: 50, y: 60, width: 300, height: 200 } })
+    const w = os.windows.find((w) => w.id === id)!
+
+    os.toggleMaximize(id)
+    expect(w.displayState).toBe('maximized')
+    expect(w.animationState).toBe('none')
+    expect(w.rect).toEqual({ x: 8, y: 40, width: 1184, height: 752 })
+    expect(savedRect(id)).toEqual(w.rect)
+
+    // No animation to wait out before the next toggle.
+    os.toggleMaximize(id)
+    expect(w.displayState).toBe('normal')
+    expect(w.animationState).toBe('none')
+    expect(w.rect).toEqual({ x: 50, y: 60, width: 300, height: 200 })
+    expect(savedRect(id)).toEqual(w.rect)
+  })
+
+  it('a snap lands at once, with no animation state', () => {
+    const os = useOSStore()
+    const id = os.openWindow({ rect: { x: 300, y: 100, width: 400, height: 300 } })
+
+    os.startDrag(id, 350, 120)
+    os.dragTo(6, 130)
+    os.endDrag()
+
+    const w = os.windows.find((w) => w.id === id)!
+    expect(w.snapped).toBe('left')
+    expect(w.animationState).toBe('none')
+    expect(w.rect).toEqual({ x: 8, y: 40, width: 592, height: 752 })
+  })
+
+  it('minimize and restore settle after the shorter fade', () => {
+    const os = useOSStore()
+    const id = os.openWindow()
+    const w = os.windows.find((w) => w.id === id)!
+
+    os.minimizeWindow(id)
+    vi.advanceTimersByTime(FADE_ANIMATION_MS - 1)
+    expect(w.displayState).toBe('normal')
+    vi.advanceTimersByTime(1)
+    expect(w.displayState).toBe('minimized')
+    expect(w.animationState).toBe('none')
+
+    os.restoreWindow(id)
+    expect(w.animationState).toBe('restoring')
+    vi.advanceTimersByTime(FADE_ANIMATION_MS)
+    expect(w.animationState).toBe('none')
+  })
+})
+
 describe('stores/os - bounds clamping', () => {
   it('ensureBounds (via setWindowRect) clamps size to MIN_W/MIN_H', () => {
     const os = useOSStore()

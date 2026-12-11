@@ -90,6 +90,17 @@ defineEmits<{
   }
 }
 
+/* Reduce motion: no lift on hover, no bounce on click. */
+@media (prefers-reduced-motion: reduce) {
+  .dock-button:hover {
+    transform: none;
+  }
+
+  .dock-button:active {
+    animation: none;
+  }
+}
+
 /* Running indicator */
 .running-dot {
   position: absolute;
