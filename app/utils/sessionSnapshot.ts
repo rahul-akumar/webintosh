@@ -109,6 +109,7 @@ function parseWindow(value: unknown, opts: ParseSessionOptions): OSWindowModel |
     snapped,
     // Only meaningful while snapped.
     preSnapRect: snapped ? parseRect(value.preSnapRect) : undefined,
+    appState: isRecord(value.appState) ? value.appState : undefined,
   }
 }
 

@@ -45,8 +45,8 @@ export function createFinderMenuTemplate(): MenuTemplate {
       Menu.item('file.rename', 'Rename', { enabled: false }),
       Menu.sep('file.sep2'),
       Menu.item('file.duplicate', 'Duplicate', { enabled: false }),
-      Menu.item('file.trash', 'Move to Trash', { 
-        enabled: false,
+      Menu.item('file.trash', 'Move to Trash', {
+        command: 'finder.moveToTrash',
         accel: { key: 'Delete', alt: true }
       })
     ]),

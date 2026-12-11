@@ -2,6 +2,7 @@
   <div
     class="os-window"
     :class="windowClasses"
+    :data-window-id="win.id"
     :style="styleObject"
     @mousedown.stop="onFocus"
   >

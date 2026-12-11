@@ -68,6 +68,18 @@ describe('parseSession', () => {
     expect(windows.map((w) => w.id)).toEqual([8])
   })
 
+  it('keeps an app state object and drops anything else in its place', () => {
+    const { windows } = parse({
+      windows: [
+        win({ id: 1, appState: { html: '<b>hi</b>' } }),
+        win({ id: 2, appState: '<b>hi</b>' }),
+        win({ id: 3, appState: ['<b>hi</b>'] }),
+        win({ id: 4, appState: null }),
+      ],
+    })
+    expect(windows.map((w) => w.appState)).toEqual([{ html: '<b>hi</b>' }, undefined, undefined, undefined])
+  })
+
   it('keeps the first of two windows with the same id', () => {
     const { windows } = parse({ windows: [win({ id: 2, title: 'A' }), win({ id: 2, title: 'B' })] })
     expect(windows.map((w) => w.title)).toEqual(['A'])

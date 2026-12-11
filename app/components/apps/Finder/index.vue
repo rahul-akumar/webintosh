@@ -43,14 +43,29 @@
         </div>
       </div>
       
+      <!-- Trash: what is in it, and a way to empty it -->
+      <div v-if="selectedFolder === 'trash'" class="finder-bar">
+        <span>{{ trashSummary }}</span>
+        <button class="finder-bar-button" :disabled="!documents.inTrash.length" @click="confirmEmptyTrash">Empty</button>
+      </div>
+
       <!-- File Grid -->
-      <div class="finder-files">
+      <div
+        class="finder-files"
+        tabindex="0"
+        @click.self="selectedFile = null"
+        @contextmenu.self.prevent="onBackgroundContext"
+        @keydown="onFilesKeydown"
+      >
+        <p v-if="emptyText" class="finder-empty">{{ emptyText }}</p>
         <div
           v-for="file in files"
           :key="file.id"
           :class="['file-item', { selected: selectedFile === file.id }]"
+          :data-file="file.name"
           @click="selectedFile = file.id"
           @dblclick="openFile(file)"
+          @contextmenu.prevent="onFileContext(file, $event)"
         >
           <div class="file-icon">
             <img 
@@ -65,18 +80,52 @@
         </div>
       </div>
     </div>
+
+    <OsSheet
+      v-if="confirming === 'delete' && confirmTarget"
+      :title="`Delete “${confirmTarget.name}” permanently?`"
+      :actions="[
+        { label: 'Cancel', run: closeConfirm },
+        { label: 'Delete', run: () => void deleteConfirmed(), primary: true },
+      ]"
+      @cancel="closeConfirm"
+    >
+      <p>You can't undo this action.</p>
+    </OsSheet>
+
+    <OsSheet
+      v-else-if="confirming === 'empty'"
+      title="Are you sure you want to permanently erase the items in the Trash?"
+      :actions="[
+        { label: 'Cancel', run: closeConfirm },
+        { label: 'Empty Trash', run: () => void emptyConfirmed(), primary: true },
+      ]"
+      @cancel="closeConfirm"
+    >
+      <p>You can't undo this action.</p>
+    </OsSheet>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAppsStore } from '../../../stores/apps'
 import { useOSStore } from '../../../stores/os'
+import { useDocumentsStore, type DocumentInfo } from '../../../stores/documents'
+import { registerForWindow } from '../../../utils/menuCommands'
+import { isMacPlatform, isOsShortcutModifier } from '../../../utils/shortcuts'
+import { Menu, type MenuTemplate } from '../../../types/menu'
+import OsSheet from '../../os/Sheet.vue'
 
 defineOptions({ name: 'FinderApp' })
 
+const props = defineProps<{
+  windowId: number
+}>()
+
 const appsStore = useAppsStore()
-const _osStore = useOSStore()
+const osStore = useOSStore()
+const documents = useDocumentsStore()
 
 const selectedFolder = ref('documents')
 const selectedFile = ref<string | null>(null)
@@ -112,12 +161,11 @@ interface FileItem {
   appId?: string
 }
 
+// Saved documents, from TextEdit.
+const documentItem = (doc: DocumentInfo): FileItem => ({ id: doc.id, name: doc.name, iconEmoji: '📝', type: 'document' })
+
+// Sample files: these folders hold nothing real yet.
 const filesData: Record<string, FileItem[]> = {
-  applications: getApplicationFiles(),
-  documents: [
-    { id: 'doc-1', name: 'Welcome.txt', iconEmoji: '📄', type: 'file' },
-    { id: 'doc-2', name: 'Notes.md', iconEmoji: '📝', type: 'file' },
-  ],
   images: [
     { id: 'img-1', name: 'Screenshot.png', iconEmoji: '🖼️', type: 'file' },
     { id: 'img-2', name: 'Wallpaper.jpg', iconEmoji: '🖼️', type: 'file' },
@@ -128,9 +176,6 @@ const filesData: Record<string, FileItem[]> = {
   videos: [
     { id: 'vid-1', name: 'Demo.mp4', iconEmoji: '🎬', type: 'file' },
   ],
-  trash: [
-    // Empty trash by default
-  ],
 }
 
 const currentFolderName = computed(() => {
@@ -138,25 +183,162 @@ const currentFolderName = computed(() => {
   return folder?.name || 'Finder'
 })
 
-const files = computed(() => {
+const files = computed((): FileItem[] => {
   // For applications folder, get fresh list each time to reflect any new apps
   if (selectedFolder.value === 'applications') {
     return getApplicationFiles()
   }
+  if (selectedFolder.value === 'documents') return documents.inDocuments.map(documentItem)
+  if (selectedFolder.value === 'trash') return documents.inTrash.map(documentItem)
   return filesData[selectedFolder.value] || []
+})
+
+const emptyText = computed(() => {
+  if (files.value.length || !documents.loaded) return ''
+  if (selectedFolder.value === 'documents') return 'Documents you save in TextEdit appear here.'
+  if (selectedFolder.value === 'trash') return 'The Trash is empty.'
+  return ''
+})
+
+const trashSummary = computed(() => {
+  const n = documents.inTrash.length
+  return n === 1 ? '1 item' : `${n} items`
 })
 
 const openFile = (file: FileItem) => {
   // If it's an app, launch it using the apps store
   if (file.type === 'app' && file.appId) {
     appsStore.launchOrFocus(file.appId)
+  } else if (file.type === 'document') {
+    documents.openInTextEdit(file.id)
   }
-  // TODO: Handle other file types
 }
+
+/** The selected saved document, in the folder on show. */
+const selectedDocument = (): DocumentInfo | undefined => {
+  const doc = selectedFile.value ? documents.get(selectedFile.value) : undefined
+  if (!doc) return undefined
+  const inTrash = selectedFolder.value === 'trash'
+  const inDocuments = selectedFolder.value === 'documents'
+  return (doc.trashed && inTrash) || (!doc.trashed && inDocuments) ? doc : undefined
+}
+
+const moveSelectedToTrash = () => {
+  const doc = selectedDocument()
+  if (doc && !doc.trashed) void documents.moveToTrash(doc.id)
+}
+
+const putBackSelected = () => {
+  const doc = selectedDocument()
+  if (doc?.trashed) void documents.putBack(doc.id)
+}
+
+// Deleting for good asks first, as on a Mac.
+const confirming = ref<null | 'delete' | 'empty'>(null)
+const confirmTarget = ref<DocumentInfo | null>(null)
+
+const confirmDeleteSelected = () => {
+  const doc = selectedDocument()
+  if (!doc?.trashed) return
+  confirmTarget.value = doc
+  confirming.value = 'delete'
+}
+
+const confirmEmptyTrash = () => {
+  if (documents.inTrash.length) confirming.value = 'empty'
+}
+
+const closeConfirm = () => {
+  confirming.value = null
+  confirmTarget.value = null
+}
+
+const deleteConfirmed = async () => {
+  const doc = confirmTarget.value
+  closeConfirm()
+  if (doc) await documents.remove(doc.id)
+}
+
+const emptyConfirmed = async () => {
+  closeConfirm()
+  await documents.emptyTrash()
+}
+
+const contextMenuFor = (file: FileItem): MenuTemplate | null => {
+  if (file.type === 'app') {
+    return Menu.template('finder-file', '', [
+      Menu.section('file', '', [Menu.item('ctx.open', 'Open', { command: 'finder.open' })]),
+    ])
+  }
+  if (file.type !== 'document') return null
+  const entries = selectedFolder.value === 'trash'
+    ? [
+        Menu.item('ctx.putBack', 'Put Back', { command: 'finder.putBack' }),
+        Menu.sep('ctx.sep1'),
+        Menu.item('ctx.delete', 'Delete Immediately…', { command: 'finder.deleteImmediately' }),
+      ]
+    : [
+        Menu.item('ctx.open', 'Open', { command: 'finder.open' }),
+        Menu.sep('ctx.sep1'),
+        Menu.item('ctx.trash', 'Move to Trash', { command: 'finder.moveToTrash' }),
+      ]
+  return Menu.template('finder-file', '', [Menu.section('file', '', entries)])
+}
+
+const onFileContext = (file: FileItem, e: MouseEvent) => {
+  selectedFile.value = file.id
+  const template = contextMenuFor(file)
+  if (template) osStore.openContext(e.clientX, e.clientY, template)
+}
+
+const onBackgroundContext = (e: MouseEvent) => {
+  selectedFile.value = null
+  if (selectedFolder.value !== 'trash') return
+  osStore.openContext(e.clientX, e.clientY, Menu.template('finder-trash', '', [
+    Menu.section('trash', '', [
+      Menu.item('ctx.emptyTrash', 'Empty Trash…', { command: 'finder.emptyTrash', enabled: documents.inTrash.length > 0 }),
+    ]),
+  ]))
+}
+
+// Keyboard, as on a Mac: Return opens, the OS modifier with Delete moves
+// to the Trash (deletes for good in the Trash, after asking).
+const onFilesKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Enter') {
+    const file = files.value.find((f) => f.id === selectedFile.value)
+    if (file) openFile(file)
+    return
+  }
+  if ((e.key === 'Backspace' || e.key === 'Delete') && isOsShortcutModifier(e, isMacPlatform())) {
+    e.preventDefault()
+    if (selectedFolder.value === 'trash') confirmDeleteSelected()
+    else moveSelectedToTrash()
+  }
+}
+
+// Menu commands act on the focused Finder window (see registerForWindow).
+let unregisterCommands: (() => void) | null = null
+
+onMounted(() => {
+  void documents.load()
+  unregisterCommands = registerForWindow(props.windowId, {
+    'finder.open': () => {
+      const file = files.value.find((f) => f.id === selectedFile.value)
+      if (file) openFile(file)
+    },
+    'finder.moveToTrash': moveSelectedToTrash,
+    'finder.putBack': putBackSelected,
+    'finder.deleteImmediately': confirmDeleteSelected,
+    'finder.emptyTrash': confirmEmptyTrash,
+  })
+})
+
+onUnmounted(() => unregisterCommands?.())
 </script>
 
 <style scoped>
 .finder-app {
+  position: relative; /* Holds its sheets (OsSheet). */
   display: flex;
   height: 100%;
   background: transparent;
@@ -288,6 +470,46 @@ const openFile = (file: FileItem) => {
   color: var(--text-primary);
 }
 
+/* Trash bar */
+.finder-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-window-header);
+}
+
+.finder-bar-button {
+  padding: 3px 12px;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--bg-button);
+  border: 1px solid var(--border-button);
+  border-radius: var(--button-border-radius);
+  box-shadow: var(--bevel-raised-thin);
+  cursor: pointer;
+}
+
+.finder-bar-button:hover:not(:disabled) {
+  background: var(--bg-button-hover);
+}
+
+.finder-bar-button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.finder-empty {
+  grid-column: 1 / -1;
+  margin: 24px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
 /* File Grid */
 .finder-files {
   flex: 1;
@@ -297,6 +519,10 @@ const openFile = (file: FileItem) => {
   gap: 16px;
   align-content: start;
   overflow-y: auto;
+}
+
+.finder-files:focus {
+  outline: none;
 }
 
 .file-item {
