@@ -13,7 +13,7 @@ import { debounce } from '../utils/debounce'
 import { clamp, getViewport } from '../utils/math'
 import { getSnapZone, getSnapRect, SNAP_THRESHOLD } from '../utils/snap'
 import { hasAppComponent } from '../config/apps'
-import { parseSession } from '../utils/sessionSnapshot'
+import { parseSession, parseSettings } from '../utils/sessionSnapshot'
 import { useNotifications } from '../composables/useNotifications'
 
 // Constants
@@ -50,6 +50,8 @@ interface OSState {
    * Each change is reported to the user once; a full save clears it.
    */
   saveProblem: SaveProblem | null
+  /** Names this tab (this store instance) in STORAGE_KEYS.SESSION_OWNER. */
+  tabId: string
 }
 
 export type SaveProblem = 'wallpaper' | 'storage'
@@ -65,14 +67,28 @@ const SAVE_PROBLEM_NOTICES: Record<SaveProblem, { title: string; message: string
   },
 }
 
-function writeSessionJson(snapshot: object): boolean {
+function writeJson(key: string, value: object): boolean {
   try {
-    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(snapshot))
+    localStorage.setItem(key, JSON.stringify(value))
     return true
   } catch {
     // Quota exceeded, or storage blocked by the browser.
     return false
   }
+}
+
+function readItem(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    // Storage can be unavailable (blocked by the browser).
+    return null
+  }
+}
+
+/** Unique enough to tell open tabs apart; randomUUID needs a secure context. */
+function newTabId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
 
 /**
@@ -88,6 +104,7 @@ export const useOSStore = defineStore('os', {
     menuBarHeight: 40,
     desktopPadding: 8,
     saveProblem: null,
+    tabId: newTabId(),
   }),
 
   getters: {
@@ -192,9 +209,15 @@ export const useOSStore = defineStore('os', {
       this._writeToStorage()
     },
 
-    _writeToStorage(): void {
-      const sessionStore = useSessionStore()
-      const snapshot = {
+    // Several tabs can be open on one localStorage. Settings are shared:
+    // written only when they change (_writeSettings), so a tab still holding
+    // old ones never writes them back, and applied live in the other tabs
+    // (applySettingsFromStorage). Windows are per tab: only the tab used
+    // last saves its layout (claimLayout), so a background tab re-fitting
+    // its windows can't replace the layout of the one in use.
+
+    _windowsSnapshot() {
+      return {
         windows: this.windows.map((w) => ({
           id: w.id,
           title: w.title,
@@ -213,20 +236,69 @@ export const useOSStore = defineStore('os', {
         })),
         nextWindowId: this.nextWindowId,
         nextZ: this.nextZ,
-        ...sessionStore.getSnapshot(),
       }
-      if (writeSessionJson(snapshot)) {
+    },
+
+    _writeToStorage(): void {
+      if (!this._ownsLayout()) return
+      if (writeJson(STORAGE_KEYS.SESSION, this._windowsSnapshot())) {
+        // Settings are saved separately and may still be short a wallpaper.
+        if (this.saveProblem === 'storage') this._setSaveProblem(null)
+        return
+      }
+      this._setSaveProblem('storage')
+    },
+
+    _writeSettings(): void {
+      const settings = useSessionStore().getSnapshot()
+      if (writeJson(STORAGE_KEYS.SETTINGS, settings)) {
         this._setSaveProblem(null)
         return
       }
       // An uploaded wallpaper (a data: URL) is the only field that can grow
-      // past the storage quota. Save everything else so later changes still
+      // past the storage quota. Save the rest so later changes still
       // persist; the next boot then uses the default wallpaper.
-      if (snapshot.wallpaper?.value.startsWith('data:') && writeSessionJson({ ...snapshot, wallpaper: null })) {
+      if (settings.wallpaper?.value.startsWith('data:') && writeJson(STORAGE_KEYS.SETTINGS, { ...settings, wallpaper: null })) {
         this._setSaveProblem('wallpaper')
         return
       }
       this._setSaveProblem('storage')
+    },
+
+    _ownsLayout(): boolean {
+      let owner: string | null
+      try {
+        owner = localStorage.getItem(STORAGE_KEYS.SESSION_OWNER)
+      } catch {
+        return true
+      }
+      // No owner yet (first run, or storage cleared): any tab may save.
+      return owner === null || owner === this.tabId
+    },
+
+    /**
+     * Make this tab the one whose windows are saved, and save them now: it
+     * is the tab being used. Called on load and on any input or focus.
+     */
+    claimLayout(): void {
+      try {
+        if (localStorage.getItem(STORAGE_KEYS.SESSION_OWNER) === this.tabId) return
+        localStorage.setItem(STORAGE_KEYS.SESSION_OWNER, this.tabId)
+      } catch {
+        return
+      }
+      this.saveSessionImmediate()
+    },
+
+    /** Another tab saved settings: show them here too. */
+    applySettingsFromStorage(raw: string | null): void {
+      const settings = parseSettings(raw)
+      if (!settings) return
+      const sessionStore = useSessionStore()
+      if (settings.theme && settings.theme !== sessionStore.theme) sessionStore.setTheme(settings.theme)
+      // Null when the other tab's wallpaper was too large to save; this tab
+      // keeps showing its own rather than dropping to the default.
+      if (settings.wallpaper) sessionStore.setWallpaper(settings.wallpaper)
     },
 
     _setSaveProblem(problem: SaveProblem | null): void {
@@ -244,23 +316,22 @@ export const useOSStore = defineStore('os', {
 
     loadSession(): void {
       const sessionStore = useSessionStore()
-      let raw: string | null = null
-      try {
-        raw = localStorage.getItem(STORAGE_KEYS.SESSION)
-      } catch {
-        // Storage can be unavailable (blocked by the browser); start fresh.
-      }
       // Validated field by field (see utils/sessionSnapshot.ts). Apps are
       // checked against the static registry, not the apps store:
       // loadSession() runs before registerApps(), so the store would still
       // be empty here.
-      const session = parseSession(raw, { isKnownApp: hasAppComponent })
+      const session = parseSession(readItem(STORAGE_KEYS.SESSION), { isKnownApp: hasAppComponent })
+      const settings = parseSettings(readItem(STORAGE_KEYS.SETTINGS))
       this.windows = session.windows
       this.nextWindowId = session.nextWindowId
-      sessionStore.loadFromSnapshot({
-        wallpaper: session.wallpaper,
-        theme: session.theme ?? undefined,
-      })
+      // Sessions saved before settings had their own key carry them.
+      const { theme, wallpaper } = settings ?? session
+      sessionStore.loadFromSnapshot({ wallpaper, theme: theme ?? undefined })
+      if (!settings && (session.theme || session.wallpaper)) {
+        // Move them over. The windows are rewritten first, without them, so
+        // a large uploaded wallpaper is never stored twice.
+        if (writeJson(STORAGE_KEYS.SESSION, this._windowsSnapshot())) this._writeSettings()
+      }
       // Saved z-indexes may be stale or out of range; keep their order but
       // renumber them, and pull windows saved on a larger screen back into
       // this viewport.
@@ -700,13 +771,13 @@ export const useOSStore = defineStore('os', {
     setWallpaper(wallpaper: { type: string; value: string } | null): void {
       const sessionStore = useSessionStore()
       sessionStore.setWallpaper(wallpaper)
-      this.saveSessionImmediate()
+      this._writeSettings()
     },
 
     setTheme(theme: string): void {
       const sessionStore = useSessionStore()
       sessionStore.setTheme(theme)
-      this.saveSessionImmediate()
+      this._writeSettings()
     },
 
     applyTheme(theme: string): void {

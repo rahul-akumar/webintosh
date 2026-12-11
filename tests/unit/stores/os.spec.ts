@@ -529,7 +529,7 @@ describe('stores/os - edge snapping', () => {
 })
 
 describe('stores/os - session persistence', () => {
-  it('saveSessionImmediate writes windows and session snapshot to localStorage', () => {
+  it('saveSessionImmediate writes the windows, and only the windows, to localStorage', () => {
     const os = useOSStore()
     os.openWindow({ title: 'A', appId: 'keystation', rect: { x: 1, y: 2, width: 300, height: 200 } })
     os.saveSessionImmediate()
@@ -540,7 +540,84 @@ describe('stores/os - session persistence', () => {
     expect(parsed.windows).toHaveLength(1)
     expect(parsed.windows[0].appId).toBe('keystation')
     expect(parsed.nextWindowId).toBe(os.nextWindowId)
-    expect(parsed).toHaveProperty('theme')
+    // Settings are shared between tabs and saved on their own.
+    expect(parsed).not.toHaveProperty('theme')
+    expect(parsed).not.toHaveProperty('wallpaper')
+    expect(localStorage.getItem(STORAGE_KEYS.SETTINGS)).toBeNull()
+  })
+
+  it('setTheme and setWallpaper save the settings, not the windows', () => {
+    const os = useOSStore()
+    os.openWindow({ title: 'A' })
+    os.setTheme('retro-95')
+    os.setWallpaper({ type: 'color', value: '#000000' })
+
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS)!)).toEqual({
+      theme: 'retro-95',
+      wallpaper: { type: 'color', value: '#000000' },
+    })
+    expect(localStorage.getItem(STORAGE_KEYS.SESSION)).toBeNull()
+  })
+
+  it('loadSession restores the shared settings', () => {
+    localStorage.setItem(
+      STORAGE_KEYS.SETTINGS,
+      JSON.stringify({ theme: 'oldschool-dark', wallpaper: { type: 'color', value: '#123456' } }),
+    )
+    const os = useOSStore()
+    os.loadSession()
+    expect(os.theme).toBe('oldschool-dark')
+    expect(os.wallpaper).toEqual({ type: 'color', value: '#123456' })
+  })
+
+  it('loadSession moves settings out of a session saved before they had their own key', () => {
+    localStorage.setItem(
+      STORAGE_KEYS.SESSION,
+      JSON.stringify({
+        windows: [{ id: 1, title: 'Old', kind: 'blank', rect: { x: 50, y: 60, width: 300, height: 200 }, zIndex: 100 }],
+        theme: 'retro-95',
+        wallpaper: { type: 'image', value: '/wallpapers/mac.jpg' },
+      }),
+    )
+    const os = useOSStore()
+    os.loadSession()
+
+    expect(os.theme).toBe('retro-95')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS)!)).toEqual({
+      theme: 'retro-95',
+      wallpaper: { type: 'image', value: '/wallpapers/mac.jpg' },
+    })
+    const session = JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION)!)
+    expect(session.windows.map((w: { title: string }) => w.title)).toEqual(['Old'])
+    expect(session).not.toHaveProperty('wallpaper')
+  })
+
+  it('moving a large uploaded wallpaper out of an old session never needs room for two copies', () => {
+    const wallpaper = { type: 'image', value: `data:image/jpeg;base64,${'A'.repeat(6_000)}` }
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ windows: [], theme: 'retro-95', wallpaper }))
+    // Room for one copy of the wallpaper, not two.
+    const real = localStorage
+    const used = (except: string) => {
+      let sum = 0
+      for (let i = 0; i < real.length; i++) {
+        const k = real.key(i)!
+        if (k !== except) sum += real.getItem(k)!.length
+      }
+      return sum
+    }
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => real.getItem(key),
+      removeItem: (key: string) => real.removeItem(key),
+      setItem: (key: string, value: string) => {
+        if (used(key) + value.length > 10_000) throw new DOMException('quota', 'QuotaExceededError')
+        real.setItem(key, value)
+      },
+    })
+
+    const os = useOSStore()
+    os.loadSession()
+    expect(JSON.parse(real.getItem(STORAGE_KEYS.SETTINGS)!).wallpaper).toEqual(wallpaper)
+    expect(os.saveProblem).toBeNull()
   })
 
   it('loadSession round-trips windows saved by a previous store instance', () => {
@@ -785,8 +862,9 @@ describe('stores/os - saving', () => {
   it('saves everything but an uploaded wallpaper that is over quota, and says so once', () => {
     limitStorage(10_000)
     const os = useOSStore()
+    os.setTheme('retro-95')
     os.setWallpaper({ type: 'image', value: `data:image/jpeg;base64,${'A'.repeat(20_000)}` })
-    expect(savedSession().wallpaper).toBeNull()
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS)!)).toEqual({ theme: 'retro-95', wallpaper: null })
     expect(os.saveProblem).toBe('wallpaper')
 
     // Later changes still persist, without a second notice.
@@ -808,5 +886,79 @@ describe('stores/os - saving', () => {
     os.saveSessionImmediate()
     expect(os.saveProblem).toBeNull()
     expect(savedSession().windows).toHaveLength(1)
+  })
+})
+
+describe('stores/os - several open tabs', () => {
+  // Each Pinia instance stands in for one tab; they share localStorage.
+  const savedTitles = () =>
+    JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION) ?? '{"windows":[]}').windows.map((w: { title: string }) => w.title)
+
+  it('only the tab that claimed the layout last saves its windows', () => {
+    const a = useOSStore(createPinia())
+    const b = useOSStore(createPinia())
+    a.claimLayout()
+    a.openWindow({ title: 'A' })
+    a.saveSessionImmediate()
+    b.claimLayout()
+    b.openWindow({ title: 'B' })
+    b.saveSessionImmediate()
+    expect(savedTitles()).toEqual(['B'])
+
+    // A, now in the background, saves (e.g. re-fitting to a new size).
+    a.saveSessionImmediate()
+    a.flushSession()
+    expect(savedTitles()).toEqual(['B'])
+  })
+
+  it('claiming the layout saves that tab\'s windows straight away', () => {
+    const a = useOSStore(createPinia())
+    const b = useOSStore(createPinia())
+    a.openWindow({ title: 'A' })
+    b.claimLayout()
+    expect(savedTitles()).toEqual([])
+
+    a.claimLayout()
+    expect(savedTitles()).toEqual(['A'])
+  })
+
+  it('a tab with stale settings saving its windows does not undo another tab\'s theme', () => {
+    const a = useOSStore(createPinia())
+    const b = useOSStore(createPinia())
+    a.setTheme('oldschool-dark')
+    b.claimLayout()
+    b.openWindow({ title: 'B' })
+    b.saveSessionImmediate()
+
+    const fresh = useOSStore(createPinia())
+    fresh.loadSession()
+    expect(fresh.theme).toBe('oldschool-dark')
+  })
+
+  it('applySettingsFromStorage shows another tab\'s theme and wallpaper', () => {
+    const os = useOSStore()
+    os.applySettingsFromStorage(JSON.stringify({ theme: 'retro-95', wallpaper: { type: 'color', value: '#008080' } }))
+    expect(os.theme).toBe('retro-95')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('retro-95')
+    expect(os.wallpaper).toEqual({ type: 'color', value: '#008080' })
+    // Applying is not a change of this tab's own: nothing is written back.
+    expect(localStorage.getItem(STORAGE_KEYS.SETTINGS)).toBeNull()
+  })
+
+  it('applySettingsFromStorage keeps this tab\'s wallpaper when the other tab could not save its own', () => {
+    const os = useOSStore()
+    os.setWallpaper({ type: 'color', value: '#111111' })
+    os.applySettingsFromStorage(JSON.stringify({ theme: 'retro-95', wallpaper: null }))
+    expect(os.wallpaper).toEqual({ type: 'color', value: '#111111' })
+  })
+
+  it('applySettingsFromStorage ignores unusable data', () => {
+    const os = useOSStore()
+    os.setTheme('oldschool-light')
+    for (const raw of [null, '{broken', '[]', JSON.stringify({ theme: 'nope', wallpaper: { type: 'x', value: 1 } })]) {
+      os.applySettingsFromStorage(raw)
+    }
+    expect(os.theme).toBe('oldschool-light')
+    expect(os.wallpaper).toBeNull()
   })
 })

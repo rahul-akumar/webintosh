@@ -1,5 +1,5 @@
 /**
- * Parsing for the saved session in localStorage.
+ * Parsing for the saved session and settings in localStorage.
  *
  * The saved JSON is untrusted: older versions wrote other shapes, storage
  * can be truncated or edited, and anything accepted here is rendered on the
@@ -120,20 +120,23 @@ function parseWallpaper(value: unknown): Wallpaper | null {
   return { type, value: source }
 }
 
+function parseRoot(raw: string | null): UnknownRecord | null {
+  if (raw === null) return null
+  try {
+    const data: unknown = JSON.parse(raw)
+    return isRecord(data) ? data : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Parse the raw saved session (the localStorage string, or null when there
- * is none). Never throws.
+ * is none). Never throws. Sessions saved before settings got their own key
+ * also carry the theme and wallpaper; those are returned for migration.
  */
 export function parseSession(raw: string | null, opts: ParseSessionOptions): ParsedSession {
-  let data: unknown = null
-  if (raw !== null) {
-    try {
-      data = JSON.parse(raw)
-    } catch {
-      data = null
-    }
-  }
-  const root: UnknownRecord = isRecord(data) ? data : {}
+  const root = parseRoot(raw) ?? {}
 
   const windows: OSWindowModel[] = []
   const seen = new Set<number>()
@@ -154,6 +157,26 @@ export function parseSession(raw: string | null, opts: ParseSessionOptions): Par
   return {
     windows,
     nextWindowId,
+    theme: isThemeId(root.theme) ? root.theme : null,
+    wallpaper: parseWallpaper(root.wallpaper),
+  }
+}
+
+export interface ParsedSettings {
+  /** Null when absent or unknown: keep the current theme. */
+  theme: ThemeId | null
+  /** Null when absent or malformed: keep the current wallpaper. */
+  wallpaper: Wallpaper | null
+}
+
+/**
+ * Parse the raw saved settings, shared by every open tab. Null when there
+ * are none or they aren't a JSON object. Never throws.
+ */
+export function parseSettings(raw: string | null): ParsedSettings | null {
+  const root = parseRoot(raw)
+  if (!root) return null
+  return {
     theme: isThemeId(root.theme) ? root.theme : null,
     wallpaper: parseWallpaper(root.wallpaper),
   }

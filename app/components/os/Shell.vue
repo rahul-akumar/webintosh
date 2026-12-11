@@ -62,6 +62,7 @@ import { useAppsStore } from "../../stores/apps";
 import { onMounted, computed } from "vue";
 import { registerDefaultCommands } from "../../utils/menuCommands";
 import { appRegistry } from "../../config/apps";
+import { useCrossTabSync } from "../../composables/useCrossTabSync";
 import OsMenuBar from "./MenuBar.vue";
 import OsDesktop from "./Desktop.vue";
 import OsWindowManager from "./WindowManager.vue";
@@ -75,6 +76,7 @@ defineOptions({ name: "OsShell" });
 
 const store = useOSStore();
 const apps = useAppsStore();
+useCrossTabSync();
 
 // Parse wallpaper data
 const wallpaperData = computed(() => {
@@ -124,6 +126,8 @@ onMounted(() => {
 
   // Initialize OS Store
   store.loadSession();
+  // This tab was just opened or reloaded: it's the one in use.
+  store.claimLayout();
 
   // Apply saved theme
   store.initTheme();

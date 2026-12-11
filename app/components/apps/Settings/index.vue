@@ -315,8 +315,9 @@ interface WallpaperConfig {
   type: string
   value: string | undefined
 }
-const currentWallpaper = ref<WallpaperConfig | null>(null)
-const currentTheme = ref('glassmorphic-light')
+// Read from the store, not copied on mount: another tab can change them.
+const currentWallpaper = computed<WallpaperConfig | null>(() => osStore.wallpaper)
+const currentTheme = computed(() => osStore.theme)
 
 // Navigation items
 const navItems = [
@@ -428,15 +429,6 @@ onMounted(() => {
       activePanel.value = panel
     }
   }
-  
-  // Load current wallpaper
-  const storedWallpaper = osStore.wallpaper
-  if (storedWallpaper) {
-    currentWallpaper.value = storedWallpaper
-  }
-  
-  // Load current theme
-  currentTheme.value = osStore.theme || 'glassmorphic-light'
 })
 
 // Set wallpaper with proper structure
@@ -449,8 +441,7 @@ const setWallpaper = (wallpaperConfig: WallpaperConfig) => {
     type: wallpaperConfig.type,
     value: wallpaperConfig.value
   }
-  
-  currentWallpaper.value = wallpaperObject
+
   osStore.setWallpaper(wallpaperObject)
 }
 
@@ -486,7 +477,6 @@ const handleUrlInput = () => {
 
 // Set theme
 const setTheme = (theme: string) => {
-  currentTheme.value = theme
   osStore.setTheme(theme)
 }
 </script>

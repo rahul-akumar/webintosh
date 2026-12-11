@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { seedBooted } from './helpers/boot'
 
-// Matches STORAGE_KEYS.SESSION; duplicated so specs stay decoupled from app
-// source (see helpers/boot.ts).
-const SESSION_KEY = 'webintosh:session:v1'
+// Match STORAGE_KEYS; duplicated so specs stay decoupled from app source
+// (see helpers/boot.ts).
+const SETTINGS_KEY = 'webintosh:settings:v1'
 
 test.beforeEach(async ({ page }) => {
   await seedBooted(page)
@@ -21,6 +21,9 @@ async function settled(win: ReturnType<Page['locator']>) {
   await win.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))))
   return (await win.boundingBox())!
 }
+
+const savedWallpaper = (page: Page) =>
+  page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}').wallpaper?.value ?? '', SETTINGS_KEY)
 
 test('a window moved just before a reload stays where it was put', async ({ page }) => {
   await page.locator('.desktop-icon', { hasText: 'Finder' }).first().dblclick()
@@ -65,9 +68,7 @@ test('a large uploaded photo is kept as the wallpaper across a reload', async ({
   await page.locator('.desktop-icon', { hasText: 'System Settings' }).first().dblclick()
   await page.locator('input.file-input').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer })
 
-  const savedWallpaper = () =>
-    page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}').wallpaper?.value ?? '', SESSION_KEY)
-  await expect.poll(savedWallpaper).toMatch(/^data:image\/jpeg;base64,/)
+  await expect.poll(() => savedWallpaper(page)).toMatch(/^data:image\/jpeg;base64,/)
   await expect(page.locator('.notification')).toHaveCount(0)
 
   await page.reload()
@@ -98,9 +99,7 @@ test('an uploaded image keeps its transparency, showing the theme desktop throug
     mimeType: 'image/png',
     buffer: Buffer.from(png, 'base64'),
   })
-  const savedWallpaper = () =>
-    page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}').wallpaper?.value ?? '', SESSION_KEY)
-  await expect.poll(savedWallpaper).toMatch(/^data:image\/(webp|png);base64,/)
+  await expect.poll(() => savedWallpaper(page)).toMatch(/^data:image\/(webp|png);base64,/)
   await settings.locator('.os-window-control.close').click()
   await expect(page.locator('.os-window')).toHaveCount(0)
 

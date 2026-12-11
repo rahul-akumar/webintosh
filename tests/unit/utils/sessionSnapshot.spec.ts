@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { parseSession } from '../../../app/utils/sessionSnapshot'
+import { parseSession, parseSettings } from '../../../app/utils/sessionSnapshot'
 import { THEME_IDS } from '../../../app/constants/themes'
 
 // Read from disk (relative to the repo root, where Vitest runs): Vitest
@@ -116,6 +116,32 @@ describe('parseSession', () => {
     for (const wallpaper of [{ type: 42 }, { type: 'image' }, { type: 'image', value: '' }, { type: 'hologram', value: 'x' }, 'x']) {
       expect(parse({ wallpaper }).wallpaper).toBeNull()
     }
+  })
+})
+
+describe('parseSettings', () => {
+  it('returns null when there are no usable settings', () => {
+    for (const raw of [null, '', '{broken', '[]', '"text"', 'null']) {
+      expect(parseSettings(raw)).toBeNull()
+    }
+  })
+
+  it('keeps a known theme and a well-formed wallpaper', () => {
+    expect(parseSettings(JSON.stringify({ theme: 'retro-95', wallpaper: { type: 'gif', value: '/a.gif' } }))).toEqual({
+      theme: 'retro-95',
+      wallpaper: { type: 'gif', value: '/a.gif' },
+    })
+  })
+
+  it('nulls an unknown theme or a malformed wallpaper, field by field', () => {
+    expect(parseSettings(JSON.stringify({ theme: 'aqua', wallpaper: { type: 'image', value: '/a.jpg' } }))).toEqual({
+      theme: null,
+      wallpaper: { type: 'image', value: '/a.jpg' },
+    })
+    expect(parseSettings(JSON.stringify({ theme: 'retro-95', wallpaper: { type: 'image', value: '' } }))).toEqual({
+      theme: 'retro-95',
+      wallpaper: null,
+    })
   })
 })
 
