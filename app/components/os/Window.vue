@@ -5,22 +5,6 @@
     :style="styleObject"
     @mousedown.stop="onFocus"
   >
-    <div class="os-window-header" @mousedown.stop="onStartDrag" @touchstart.stop="onTouchStartDrag" @dblclick.stop="onTitlebarDblClick">
-      <div class="os-window-controls">
-        <button v-if="win.closable" class="os-window-control close" aria-label="Close" @click.stop="store.closeWindow(win.id)"/>
-        <button v-if="win.minimizable !== false" class="os-window-control minimize" aria-label="Minimize" @click.stop="store.toggleMinimize(win.id)"/>
-        <button 
-          v-if="win.resizable !== false" 
-          class="os-window-control maximize"
-          :class="{ disabled: win.maximizable === false }" 
-          aria-label="Maximize" 
-          :disabled="win.maximizable === false"
-          @click.stop="handleMaximize"
-        />
-      </div>
-      <div class="os-window-title">{{ win.title }}</div>
-    </div>
-
     <!-- Resize handles with accessibility labels -->
     <div
       v-for="h in resizeHandles"
@@ -32,34 +16,54 @@
       @touchstart.stop="onTouchStartResize(h.edge, $event)"
     />
 
-    <div class="os-window-content">
-      <slot>
-        <!-- App content from the registry, isolated by an error boundary:
-             an app that fails to load or throws shows a crash screen in its
-             own window instead of breaking the desktop. -->
-        <OsAppErrorBoundary
-          v-if="appComponent"
-          v-slot="{ generation }"
-          :window-id="win.id"
-          :app-id="win.appId"
-          :fallback-name="win.title"
-        >
-          <Suspense :key="generation">
-            <component
-              :is="appComponent"
-              :window-id="win.id"
-            />
-            <template #fallback>
-              <div class="app-loading">
-                <span class="loading-spinner"/>
-                <span>Loading...</span>
-              </div>
-            </template>
-          </Suspense>
-        </OsAppErrorBoundary>
-        <!-- Placeholder content for unknown apps -->
-        <p v-else>This is a window body (id: {{ win.id }})</p>
-      </slot>
+    <!-- Clips the title bar and content to the window's rounded shape. The
+         resize handles sit outside it, so they can reach past the edge. -->
+    <div class="os-window-clip">
+      <div class="os-window-header" @mousedown.stop="onStartDrag" @touchstart.stop="onTouchStartDrag" @dblclick.stop="onTitlebarDblClick">
+        <div class="os-window-controls">
+          <button v-if="win.closable" class="os-window-control close" aria-label="Close" @click.stop="store.closeWindow(win.id)"/>
+          <button v-if="win.minimizable !== false" class="os-window-control minimize" aria-label="Minimize" @click.stop="store.toggleMinimize(win.id)"/>
+          <button
+            v-if="win.resizable !== false"
+            class="os-window-control maximize"
+            :class="{ disabled: win.maximizable === false }"
+            aria-label="Maximize"
+            :disabled="win.maximizable === false"
+            @click.stop="handleMaximize"
+          />
+        </div>
+        <div class="os-window-title">{{ win.title }}</div>
+      </div>
+
+      <div class="os-window-content">
+        <slot>
+          <!-- App content from the registry, isolated by an error boundary:
+               an app that fails to load or throws shows a crash screen in its
+               own window instead of breaking the desktop. -->
+          <OsAppErrorBoundary
+            v-if="appComponent"
+            v-slot="{ generation }"
+            :window-id="win.id"
+            :app-id="win.appId"
+            :fallback-name="win.title"
+          >
+            <Suspense :key="generation">
+              <component
+                :is="appComponent"
+                :window-id="win.id"
+              />
+              <template #fallback>
+                <div class="app-loading">
+                  <span class="loading-spinner"/>
+                  <span>Loading...</span>
+                </div>
+              </template>
+            </Suspense>
+          </OsAppErrorBoundary>
+          <!-- Placeholder content for unknown apps -->
+          <p v-else>This is a window body (id: {{ win.id }})</p>
+        </slot>
+      </div>
     </div>
   </div>
 </template>
@@ -182,6 +186,21 @@ function onFocus() {
   position: absolute;
   display: flex;
   flex-direction: column;
+}
+
+/* The window's clip lives here rather than on .os-window, which would also
+   clip the resize handles: they reach past the edge, and the window's
+   rounded corners hid most of the corner handles. Spread over the frame
+   padding, with the border's inner radius, this clips exactly where
+   .os-window's overflow did: its padding edge. */
+.os-window-clip {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: calc(-1 * var(--window-frame-width));
+  padding: var(--window-frame-width);
+  border-radius: max(0px, calc(var(--window-border-radius) - var(--window-border-width)));
   overflow: hidden;
 }
 
