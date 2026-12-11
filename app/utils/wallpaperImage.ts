@@ -6,11 +6,15 @@
  * a failed save used to lose every later change too. A wallpaper never needs
  * more pixels than a large display, so photos are scaled down and re-encoded
  * as JPEG, which typically brings them well under 1 MB.
+ *
+ * JPEG has no transparency, so an image with see-through pixels is re-encoded
+ * as WebP instead (browsers that can't write WebP give PNG). Its transparent
+ * areas then keep showing the theme's desktop colour, as the original did.
  */
 
 /** Longest side kept: covers a 1440p display at full resolution. */
 const MAX_SIDE = 2560
-const JPEG_QUALITY = 0.85
+const QUALITY = 0.85
 /** Images already this small and within MAX_SIDE are kept as-is. */
 const KEEP_ORIGINAL_BYTES = 512 * 1024
 
@@ -39,8 +43,17 @@ export async function wallpaperDataUrl(file: File): Promise<string> {
     const ctx = canvas.getContext('2d')
     if (!ctx) return readAsDataUrl(file)
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    return canvas.toDataURL('image/jpeg', JPEG_QUALITY)
+    const transparent = file.type !== 'image/jpeg' && hasTransparency(ctx, canvas.width, canvas.height)
+    return canvas.toDataURL(transparent ? 'image/webp' : 'image/jpeg', QUALITY)
   } finally {
     bitmap.close()
   }
+}
+
+function hasTransparency(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
+  const { data } = ctx.getImageData(0, 0, width, height)
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i]! < 255) return true
+  }
+  return false
 }

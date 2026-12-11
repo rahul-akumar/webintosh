@@ -77,3 +77,50 @@ test('a large uploaded photo is kept as the wallpaper across a reload', async ({
   )
   expect(shown).toBe(true)
 })
+
+test('an uploaded image keeps its transparency, showing the theme desktop through it', async ({ page }) => {
+  // Wider than the downscale limit, so it is re-encoded: left half
+  // transparent, right half opaque red.
+  const png = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 3200
+    canvas.height = 2000
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = 'rgb(200, 40, 40)'
+    ctx.fillRect(1600, 0, 1600, 2000)
+    return canvas.toDataURL('image/png').split(',')[1]!
+  })
+
+  await page.locator('.desktop-icon', { hasText: 'System Settings' }).first().dblclick()
+  const settings = page.locator('.os-window').first()
+  await settings.locator('input.file-input').setInputFiles({
+    name: 'cutout.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(png, 'base64'),
+  })
+  const savedWallpaper = () =>
+    page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}').wallpaper?.value ?? '', SESSION_KEY)
+  await expect.poll(savedWallpaper).toMatch(/^data:image\/(webp|png);base64,/)
+  await settings.locator('.os-window-control.close').click()
+  await expect(page.locator('.os-window')).toHaveCount(0)
+
+  // A solid theme desktop makes the expected colour exact.
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'oldschool-light'))
+  const shot = (await page.screenshot()).toString('base64')
+  const pixels = await page.evaluate(async (data) => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${data}`
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    const at = (fx: number) => Array.from(ctx.getImageData(Math.round(img.width * fx), img.height / 2, 1, 1).data.slice(0, 3))
+    return { left: at(0.3), right: at(0.6) }
+  }, shot)
+
+  expect(pixels.left).toEqual([0x5b, 0x7c, 0x99])
+  const [r, g, b] = pixels.right
+  expect(Math.abs(r! - 200) + Math.abs(g! - 40) + Math.abs(b! - 40)).toBeLessThan(15)
+})

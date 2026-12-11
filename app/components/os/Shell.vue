@@ -3,7 +3,6 @@
     <!-- Wallpaper layer - full viewport background -->
     <div
       class="os-wallpaper"
-      :class="{ 'has-wallpaper': !!wallpaperData }"
       :style="wallpaperStyle"
     >
       <!-- Video wallpaper -->
@@ -174,6 +173,11 @@ button {
   position: relative;
   height: 100vh;
   overflow: hidden;
+  /* The theme's desktop, under the wallpaper layer: it shows when there is no
+     wallpaper and through a wallpaper's transparent areas. Set as the
+     shorthand because some themes use a gradient, which background-color
+     would reject. */
+  background: var(--bg-desktop, #1a1a1a);
 }
 
 /* Wallpaper layer */
@@ -184,12 +188,6 @@ button {
   width: 100%;
   height: 100%;
   z-index: 0;
-  background-color: var(--bg-desktop, #1a1a1a);
-}
-
-.os-wallpaper.has-wallpaper {
-  /* Remove default background when custom wallpaper is set */
-  background-color: transparent;
 }
 
 .wallpaper-video,
