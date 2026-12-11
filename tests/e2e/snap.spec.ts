@@ -40,17 +40,22 @@ async function openBlankWindow(page: Page): Promise<Locator> {
   await expect(win).toBeVisible()
   // The window-open transition (WindowManager.vue's `.window-enter-active`
   // keyframe, scale 0.88 -> 1 over 0.25s) is still running right after
-  // visibility - wait for it to settle at its resting geometry before any
-  // test measures boundingBox(), or it'd read the animated (scaled-down) size.
-  await expect.poll(() => roundedBox(win)).toEqual({ x: 60, y: 60, width: 360, height: 220 })
+  // visibility - wait for it to finish before any test measures
+  // boundingBox(). A rounded box already matches near the end of the ease,
+  // while the header is still a fraction of a pixel scaled down: a drag
+  // started from its centre (e.g. x 239.99998) then loses a pixel to the
+  // browser truncating the press but not the last move.
+  await win.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))))
+  expect(await roundedBox(win)).toEqual({ x: 60, y: 60, width: 360, height: 220 })
   return win
 }
 
 async function dragHeaderTo(page: Page, header: Locator, targetX: number, targetY: number): Promise<{ startX: number; startY: number }> {
   const headerBox = await header.boundingBox()
   expect(headerBox).not.toBeNull()
-  const startX = headerBox!.x + headerBox!.width / 2
-  const startY = headerBox!.y + headerBox!.height / 2
+  // Whole pixels, so the browser can't round the press and the moves apart.
+  const startX = Math.round(headerBox!.x + headerBox!.width / 2)
+  const startY = Math.round(headerBox!.y + headerBox!.height / 2)
 
   await page.mouse.move(startX, startY)
   await page.mouse.down()
@@ -138,8 +143,9 @@ test('a plain mid-desktop drag moves the window without snapping', async ({ page
   const before = await roundedBox(win)
 
   const headerBox = await header.boundingBox()
-  const startX = headerBox!.x + headerBox!.width / 2
-  const startY = headerBox!.y + headerBox!.height / 2
+  // Whole pixels, so the browser can't round the press and the moves apart.
+  const startX = Math.round(headerBox!.x + headerBox!.width / 2)
+  const startY = Math.round(headerBox!.y + headerBox!.height / 2)
 
   await page.mouse.move(startX, startY)
   await page.mouse.down()
