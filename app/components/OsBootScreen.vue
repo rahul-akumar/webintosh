@@ -31,7 +31,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAssetUrl } from '../composables/useAssetUrl'
 import { hasBooted, markBooted } from '../composables/useBoot'
 
@@ -46,9 +46,12 @@ interface BootLine {
 }
 
 const visibleLines = ref<BootLine[]>([])
-const progress = ref(0)
+// Half the bar is the typed sequence, half the asset preload; they run at
+// the same time, so each fills its own half.
+const typedFraction = ref(0)
+const assetFraction = ref(0)
+const progress = computed(() => Math.round((typedFraction.value + assetFraction.value) * 50))
 const bootComplete = ref(false)
-const preloadComplete = ref(false)
 const dismissed = ref(false)
 
 // Skip boot if already booted this session
@@ -91,6 +94,22 @@ const bootSequence: BootLine[] = [
 let timeoutId: ReturnType<typeof setTimeout> | null = null
 let currentIndex = 0
 
+/**
+ * Longest the boot waits for the preload, from when it starts. The assets
+ * only warm the cache, and one that never answers (a stalled request, or a
+ * phone that won't preload video) fires neither load nor error: without a
+ * limit the boot screen stayed up for good.
+ */
+const PRELOAD_LIMIT_MS = 6000
+let preloaded: Promise<void> = Promise.resolve()
+// A click skips the wait for assets as well as the typing.
+let skipAssetWait: () => void = () => {}
+const assetWaitSkipped = new Promise<void>((resolve) => (skipAssetWait = resolve))
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
 // Assets to preload
 const assetsToPreload = [
   'wallpapers/end-of-daylight.mp4',
@@ -131,17 +150,16 @@ async function preloadAssets() {
       // Silently continue on errors
     }
     loaded++
-    progress.value = Math.round((loaded / total) * 50) + 50
+    assetFraction.value = loaded / total
   })
 
   await Promise.all(promises)
-  preloadComplete.value = true
 }
 
 function showNextLine() {
   if (currentIndex >= bootSequence.length) {
     bootComplete.value = true
-    finishBoot()
+    finishBoot({ waitForAssets: true })
     return
   }
 
@@ -149,28 +167,32 @@ function showNextLine() {
   visibleLines.value.push(line!)
   currentIndex++
   
-  progress.value = Math.min(Math.round((currentIndex / bootSequence.length) * 50), 50)
+  typedFraction.value = currentIndex / bootSequence.length
 
   const delay = line!.delay ?? 100
   timeoutId = setTimeout(showNextLine, delay)
 }
 
-async function finishBoot() {
-  // Wait for preloading to complete
-  while (!preloadComplete.value) {
-    await new Promise(resolve => setTimeout(resolve, 100))
-  }
-  
+async function finishBoot({ waitForAssets }: { waitForAssets: boolean }) {
+  // Skipping goes straight in: the desktop loads anything still pending.
+  if (waitForAssets) await Promise.race([preloaded, assetWaitSkipped])
+  typedFraction.value = 1
+  assetFraction.value = 1
+
   markBooted()
-  
+
   // Small delay then dismiss
-  await new Promise(resolve => setTimeout(resolve, 500))
+  await wait(500)
   dismissed.value = true
 }
 
 function skipBoot() {
-  if (bootComplete.value) return
-  
+  // Typing done, waiting for assets ("Starting desktop..."): stop waiting.
+  if (bootComplete.value) {
+    skipAssetWait()
+    return
+  }
+
   if (timeoutId) {
     clearTimeout(timeoutId)
     timeoutId = null
@@ -182,15 +204,14 @@ function skipBoot() {
     currentIndex++
   }
   
-  progress.value = 100
   bootComplete.value = true
-  finishBoot()
+  finishBoot({ waitForAssets: false })
 }
 
 onMounted(() => {
   if (dismissed.value) return
-  
-  preloadAssets()
+
+  preloaded = Promise.race([preloadAssets(), wait(PRELOAD_LIMIT_MS)])
   showNextLine()
 })
 
