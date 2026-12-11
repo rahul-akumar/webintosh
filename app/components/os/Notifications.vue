@@ -264,4 +264,13 @@ const handleAction = (notification: ReadonlyNotification, action: Readonly<Notif
   transform: translateX(100%);
   opacity: 0;
 }
+
+/* Reduce motion: notifications fade in and out without sliding. */
+@media (prefers-reduced-motion: reduce) {
+  .notification:hover,
+  .notification-enter-from,
+  .notification-leave-to {
+    transform: none;
+  }
+}
 </style>

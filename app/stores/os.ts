@@ -15,6 +15,7 @@ import { getSnapZone, getSnapRect, SNAP_THRESHOLD } from '../utils/snap'
 import { hasAppComponent } from '../config/apps'
 import { parseSession, parseSettings } from '../utils/sessionSnapshot'
 import { useNotifications } from '../composables/useNotifications'
+import { prefersReducedMotion } from '../utils/motion'
 
 // Constants
 const MIN_W = 240
@@ -24,6 +25,8 @@ const MINIMIZE_ANIMATION_MS = 300
 const RESTORE_ANIMATION_MS = 300
 const MAXIMIZE_ANIMATION_MS = 250
 const SNAP_ANIMATION_MS = 200
+// Minimize and restore under "reduce motion": a fade in place (Window.vue).
+const FADE_ANIMATION_MS = 150
 
 // Per-store-instance debounced save, kept outside Pinia state (a function
 // in state would pollute devtools serialization) and outside a module-level
@@ -550,7 +553,6 @@ export const useOSStore = defineStore('os', {
         // lastNormalRect but skip clearing snapped/preSnapRect, leaving a
         // stale unsnap ready to balloon the window on the next drag.
         w.displayState = 'normal'
-        w.animationState = 'snapping'
 
         const targetRect = getSnapRect(candidate, {
           vw: getViewport().vw,
@@ -561,19 +563,9 @@ export const useOSStore = defineStore('os', {
           minH: MIN_H,
         })
 
-        // Use requestAnimationFrame to ensure the 'snapping' transition class
-        // is applied before the rect changes (mirrors toggleMaximize).
-        requestAnimationFrame(() => {
+        this.animateGeometry(w, 'snapping', SNAP_ANIMATION_MS, () => {
           w.rect = targetRect
         })
-
-        setTimeout(() => {
-          const win = this.windows.find((win) => win.id === windowId)
-          if (win && win.animationState === 'snapping') {
-            win.animationState = 'none'
-            this.saveSessionImmediate()
-          }
-        }, SNAP_ANIMATION_MS)
       }
 
       this.saveSession()
@@ -640,24 +632,14 @@ export const useOSStore = defineStore('os', {
         w.lastNormalRect = w.snapped && w.preSnapRect ? { ...w.preSnapRect } : { ...w.rect }
         w.snapped = undefined
         w.preSnapRect = undefined
-        w.animationState = 'maximizing'
-        
-        // Use requestAnimationFrame to ensure animation class is applied before rect changes
-        requestAnimationFrame(() => {
+
+        this.animateGeometry(w, 'maximizing', MAXIMIZE_ANIMATION_MS, () => {
           w.rect.x = pad
           w.rect.y = this.menuBarHeight
           w.rect.width = Math.floor(Math.max(MIN_W, vw - pad * 2))
           w.rect.height = Math.floor(Math.max(MIN_H, vh - this.menuBarHeight - pad))
           w.displayState = 'maximized'
         })
-        
-        setTimeout(() => {
-          const win = this.windows.find((win) => win.id === id)
-          if (win && win.animationState === 'maximizing') {
-            win.animationState = 'none'
-            this.saveSessionImmediate()
-          }
-        }, MAXIMIZE_ANIMATION_MS)
       } else {
         // Unmaximizing. Defensively clear snap fields too - normally already
         // undefined (the maximizing branch above clears them), but a window
@@ -665,22 +647,13 @@ export const useOSStore = defineStore('os', {
         // leave them set, priming a stale unsnap on the next drag.
         w.snapped = undefined
         w.preSnapRect = undefined
-        w.animationState = 'unmaximizing'
 
-        requestAnimationFrame(() => {
+        this.animateGeometry(w, 'unmaximizing', MAXIMIZE_ANIMATION_MS, () => {
           if (w.lastNormalRect) {
             w.rect = { ...w.lastNormalRect }
           }
           w.displayState = 'normal'
         })
-        
-        setTimeout(() => {
-          const win = this.windows.find((win) => win.id === id)
-          if (win && win.animationState === 'unmaximizing') {
-            win.animationState = 'none'
-            this.saveSessionImmediate()
-          }
-        }, MAXIMIZE_ANIMATION_MS)
       }
       
       this.bringToFront(id)
@@ -709,7 +682,7 @@ export const useOSStore = defineStore('os', {
           win.animationState = 'none'
           this.saveSessionImmediate()
         }
-      }, MINIMIZE_ANIMATION_MS)
+      }, prefersReducedMotion() ? FADE_ANIMATION_MS : MINIMIZE_ANIMATION_MS)
     },
 
     restoreWindow(id: WindowId): void {
@@ -728,7 +701,38 @@ export const useOSStore = defineStore('os', {
           win.animationState = 'none'
           this.saveSessionImmediate()
         }
-      }, RESTORE_ANIMATION_MS)
+      }, prefersReducedMotion() ? FADE_ANIMATION_MS : RESTORE_ANIMATION_MS)
+    },
+
+    /**
+     * Move or resize a window to where apply() puts it, tweened by the CSS
+     * transition that the animation state's class turns on (Window.vue). A
+     * timer, not transitionend, ends the state: the event never fires when
+     * the transition is skipped (an unchanged rect, a hidden tab).
+     *
+     * Under "reduce motion" the window jumps straight there instead.
+     */
+    animateGeometry(
+      w: OSWindowModel,
+      state: 'maximizing' | 'unmaximizing' | 'snapping',
+      ms: number,
+      apply: () => void,
+    ): void {
+      if (prefersReducedMotion()) {
+        apply()
+        this.saveSessionImmediate()
+        return
+      }
+      w.animationState = state
+      // The next frame, so the transition class is on before the rect changes.
+      requestAnimationFrame(apply)
+      setTimeout(() => {
+        const win = this.windows.find((win) => win.id === w.id)
+        if (win && win.animationState === state) {
+          win.animationState = 'none'
+          this.saveSessionImmediate()
+        }
+      }, ms)
     },
 
     toggleMinimize(id: WindowId): void {

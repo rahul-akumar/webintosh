@@ -27,6 +27,14 @@ export function useWindowEvents() {
   // --- Mouse handlers ---
 
   function onMouseMove(e: MouseEvent) {
+    if (!store.drag.active) return
+    // The button is already up: it was released where this page couldn't
+    // see it (another app took focus, a native menu swallowed the release).
+    // Without this the window stays glued to the pointer until a click.
+    if ((e.buttons & 1) === 0) {
+      store.endDrag()
+      return
+    }
     store.resizeTo(e.clientX, e.clientY)
     store.dragTo(e.clientX, e.clientY)
   }
@@ -185,7 +193,8 @@ export function useWindowEvents() {
   // --- Switcher hold-modifier semantics ---
 
   // Releasing the initiating modifier commits the cmd+tab-style selection;
-  // losing window focus (e.g. a real OS app switch) cancels it.
+  // losing window focus (e.g. a real OS app switch) cancels it, and any
+  // window drag or resize with it.
   function onKeyUp(e: KeyboardEvent) {
     if (!overlay.isSwitcherOpen) return
     if (e.key === 'Meta' || e.key === 'Control' || e.key === 'Alt') {
@@ -195,6 +204,9 @@ export function useWindowEvents() {
 
   function onWindowBlur() {
     if (overlay.isSwitcherOpen) overlay.switcherCancel()
+    // Switching apps mid-drag: the release will happen elsewhere, so stop
+    // here, without applying a snap the user never let go on.
+    if (store.drag.active) store.cancelDrag()
   }
 
   // --- Lifecycle ---

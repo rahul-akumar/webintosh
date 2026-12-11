@@ -5,7 +5,8 @@
     <p class="app-crash-detail">{{ detail }}</p>
     <div class="app-crash-actions">
       <button type="button" class="app-crash-button" @click="store.closeWindow(windowId)">Close</button>
-      <button type="button" class="app-crash-button primary" @click="reopen">Reopen</button>
+      <button v-if="needsReload" type="button" class="app-crash-button primary" @click="reload">Reload</button>
+      <button v-else type="button" class="app-crash-button primary" @click="reopen">Reopen</button>
     </div>
   </div>
   <!-- `generation` changes on Reopen; the caller keys the app's root on it
@@ -18,6 +19,7 @@ import { computed, onErrorCaptured, ref, shallowRef } from 'vue'
 import { useAppsStore } from '../../stores/apps'
 import { useOSStore } from '../../stores/os'
 import type { WindowId } from '../../types/os'
+import { checkForUpdate, updateAvailable } from '../../platform/updateCheck'
 import OsAppIcon from './AppIcon.vue'
 
 defineOptions({ name: 'OsAppErrorBoundary' })
@@ -50,21 +52,37 @@ const name = computed(() => app.value?.title ?? props.fallbackName)
 // dynamically imported module".
 const LOAD_FAILURE = /dynamically imported module|module script failed/i
 
-const detail = computed(() => {
+const loadFailed = computed(() => {
   const err = error.value
-  const message = err instanceof Error ? err.message : String(err)
-  if (LOAD_FAILURE.test(message)) {
+  return LOAD_FAILURE.test(err instanceof Error ? err.message : String(err))
+})
+
+// After a deploy, this page's copy of an app's code is gone from the server:
+// only a reload (which fetches the new build) can open it.
+const needsReload = computed(() => loadFailed.value && updateAvailable.value)
+
+const detail = computed(() => {
+  if (needsReload.value) {
+    return 'Webintosh was updated since this page loaded. Reload to open it.'
+  }
+  if (loadFailed.value) {
     return "Its code couldn't be loaded. Check your connection, then reopen it."
   }
-  return message
+  const err = error.value
+  return err instanceof Error ? err.message : String(err)
 })
 
 onErrorCaptured((err) => {
   console.error(`[${name.value}] quit unexpectedly:`, err)
   error.value = err
+  if (loadFailed.value) void checkForUpdate({ force: true })
   // Stop here: the rest of the OS is unaffected.
   return false
 })
+
+function reload() {
+  window.location.reload()
+}
 
 function reopen() {
   error.value = null

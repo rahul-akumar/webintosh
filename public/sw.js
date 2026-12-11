@@ -12,6 +12,7 @@
 // - Only same-origin GET requests are handled at all; everything else
 //   (cross-origin, POST, etc.) passes straight through to the network.
 // - `.mp4` wallpapers are skipped entirely - too large to be worth caching.
+//   So is version.json, which must always come from the network.
 // - Only `response.ok` responses are ever written to the cache.
 //
 // The shell URL is derived from `self.registration.scope` rather than a
@@ -62,7 +63,8 @@ function isSameOrigin(url) {
 }
 
 function shouldSkipCaching(url) {
-  return url.pathname.endsWith('.mp4')
+  // version.json says which build is live: a cached copy would hide a deploy.
+  return url.pathname.endsWith('.mp4') || url.pathname.endsWith('/version.json')
 }
 
 async function networkFirstNavigation(request) {

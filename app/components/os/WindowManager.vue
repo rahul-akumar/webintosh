@@ -142,4 +142,25 @@ const previewStyle = computed<CSSProperties>(() => {
     transform: scale(0.88);
   }
 }
+
+/* Reduce motion: windows fade in and out without the zoom. */
+@media (prefers-reduced-motion: reduce) {
+  .window-enter-active {
+    animation-name: window-fade-in;
+  }
+
+  .window-leave-active {
+    animation-name: window-fade-out;
+  }
+}
+
+@keyframes window-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes window-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 </style>
