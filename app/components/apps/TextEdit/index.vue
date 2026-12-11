@@ -167,6 +167,9 @@
       @input="onInput"
       @keydown="handleKeyDown"
       @paste="handlePasteEvent"
+      @dragstart="handleDragStart"
+      @dragend="handleDragEnd"
+      @drop="handleDrop"
     />
 
     <!-- Save Modal -->
@@ -204,6 +207,7 @@
 import { ref, onMounted, onUnmounted, reactive, watch, nextTick } from 'vue'
 import { useOSStore } from '../../../stores/os'
 import { register } from '../../../utils/menuCommands'
+import { sanitizeHtml } from '../../../utils/sanitizeHtml'
 
 defineOptions({ name: 'TextEditApp' })
 
@@ -439,13 +443,59 @@ const handleKeyDown = (e: KeyboardEvent) => {
   }
 }
 
-const handlePasteEvent = (e: ClipboardEvent) => {
-  // Handle paste event to maintain formatting
-  e.preventDefault()
-  const text = e.clipboardData?.getData('text/html') || e.clipboardData?.getData('text/plain')
-  if (text) {
-    document.execCommand('insertHTML', false, text)
+// Inserts clipboard or dropped data at the caret. Rich text keeps its
+// formatting but is cleaned first: it comes from whatever page the user
+// copied it from. Plain text goes in as text, so `a <b> c` stays literal.
+const insertTransfer = (data: DataTransfer | null) => {
+  const html = data?.getData('text/html')
+  const clean = html ? sanitizeHtml(html) : ''
+  if (clean) {
+    document.execCommand('insertHTML', false, clean)
+    return
   }
+  const text = data?.getData('text/plain')
+  if (text) document.execCommand('insertText', false, text)
+}
+
+const handlePasteEvent = (e: ClipboardEvent) => {
+  e.preventDefault()
+  insertTransfer(e.clipboardData)
+}
+
+// A drag that starts inside the editor is a move of its own text: the browser
+// handles that. Anything dragged in from elsewhere goes through the cleaner.
+let draggingWithinEditor = false
+const handleDragStart = () => {
+  draggingWithinEditor = true
+}
+const handleDragEnd = () => {
+  draggingWithinEditor = false
+}
+
+const caretRangeAt = (x: number, y: number): Range | null => {
+  if (document.caretPositionFromPoint) {
+    const pos = document.caretPositionFromPoint(x, y)
+    if (!pos) return null
+    const range = document.createRange()
+    range.setStart(pos.offsetNode, pos.offset)
+    return range
+  }
+  return document.caretRangeFromPoint?.(x, y) ?? null
+}
+
+const handleDrop = (e: DragEvent) => {
+  if (draggingWithinEditor || !e.dataTransfer) return
+  const types = Array.from(e.dataTransfer.types)
+  if (!types.includes('text/html') && !types.includes('text/plain')) return
+  e.preventDefault()
+  const range = caretRangeAt(e.clientX, e.clientY)
+  if (range && editor.value?.contains(range.startContainer)) {
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+  }
+  editor.value?.focus()
+  insertTransfer(e.dataTransfer)
 }
 
 // Handle selection changes
@@ -653,25 +703,64 @@ onUnmounted(() => {
   outline: none;
 }
 
-.editor p {
+/* The document's content is written by contenteditable and paste, so it never
+   carries this component's scope attribute: these rules need :deep() to reach
+   it. They also put back what the Tailwind base reset strips (list markers,
+   heading sizes). */
+.editor :deep(p) {
   margin: 0 0 1em 0;
 }
 
-.editor p:last-child {
+.editor :deep(p:last-child) {
   margin-bottom: 0;
 }
 
-.editor ul,
-.editor ol {
+.editor :deep(ul),
+.editor :deep(ol) {
   margin: 0 0 1em 0;
   padding-left: 2em;
 }
 
-.editor li {
+.editor :deep(ul) {
+  list-style: disc;
+}
+
+.editor :deep(ol) {
+  list-style: decimal;
+}
+
+.editor :deep(li) {
   margin-bottom: 0.25em;
 }
 
-.editor blockquote {
+.editor :deep(h1),
+.editor :deep(h2),
+.editor :deep(h3),
+.editor :deep(h4),
+.editor :deep(h5),
+.editor :deep(h6) {
+  margin: 0 0 0.5em 0;
+  font-weight: bold;
+  line-height: 1.25;
+}
+
+.editor :deep(h1) { font-size: 2em; }
+.editor :deep(h2) { font-size: 1.5em; }
+.editor :deep(h3) { font-size: 1.17em; }
+.editor :deep(h5) { font-size: 0.83em; }
+.editor :deep(h6) { font-size: 0.67em; }
+
+.editor :deep(a) {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.editor :deep(pre) {
+  margin: 0 0 1em 0;
+  white-space: pre-wrap;
+}
+
+.editor :deep(blockquote) {
   margin: 0 0 1em 0;
   padding-left: 1em;
   border-left: 3px solid #ddd;
