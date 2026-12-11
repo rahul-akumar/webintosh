@@ -25,7 +25,10 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: `bunx vite --port ${PORT} --strictPort`,
+    // --bypass-lock: Vite 8 refuses a second dev server for the same
+    // project, which would fail every local run while `bun run dev` is open.
+    // This server has its own port and lives only for the test run.
+    command: `bunx vite --port ${PORT} --strictPort --bypass-lock`,
     env: { E2E: '1' },
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,

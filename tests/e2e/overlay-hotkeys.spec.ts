@@ -14,8 +14,8 @@ test.beforeEach(async ({ page }) => {
   await seedBooted(page)
   await page.goto('/')
   await expect(page.locator('.menu-bar')).toBeVisible()
-  // Hydration-done signal (see windows.spec.ts): the clock only fills in
-  // from a client-side onMounted hook.
+  // Mounted signal (see windows.spec.ts): the clock only fills in from an
+  // onMounted hook.
   await expect(page.locator('.clock')).not.toHaveText('')
 })
 

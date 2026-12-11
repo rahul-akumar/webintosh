@@ -3,7 +3,6 @@
     <!-- Wallpaper layer - full viewport background -->
     <div
       class="os-wallpaper"
-      :class="{ 'has-wallpaper': !!wallpaperData }"
       :style="wallpaperStyle"
     >
       <!-- Video wallpaper -->
@@ -63,6 +62,7 @@ import { useAppsStore } from "../../stores/apps";
 import { onMounted, computed } from "vue";
 import { registerDefaultCommands } from "../../utils/menuCommands";
 import { appRegistry } from "../../config/apps";
+import { useCrossTabSync } from "../../composables/useCrossTabSync";
 import OsMenuBar from "./MenuBar.vue";
 import OsDesktop from "./Desktop.vue";
 import OsWindowManager from "./WindowManager.vue";
@@ -76,6 +76,7 @@ defineOptions({ name: "OsShell" });
 
 const store = useOSStore();
 const apps = useAppsStore();
+useCrossTabSync();
 
 // Parse wallpaper data
 const wallpaperData = computed(() => {
@@ -125,6 +126,8 @@ onMounted(() => {
 
   // Initialize OS Store
   store.loadSession();
+  // This tab was just opened or reloaded: it's the one in use.
+  store.claimLayout();
 
   // Apply saved theme
   store.initTheme();
@@ -174,6 +177,11 @@ button {
   position: relative;
   height: 100vh;
   overflow: hidden;
+  /* The theme's desktop, under the wallpaper layer: it shows when there is no
+     wallpaper and through a wallpaper's transparent areas. Set as the
+     shorthand because some themes use a gradient, which background-color
+     would reject. */
+  background: var(--bg-desktop, #1a1a1a);
 }
 
 /* Wallpaper layer */
@@ -184,12 +192,6 @@ button {
   width: 100%;
   height: 100%;
   z-index: 0;
-  background-color: var(--bg-desktop, #1a1a1a);
-}
-
-.os-wallpaper.has-wallpaper {
-  /* Remove default background when custom wallpaper is set */
-  background-color: transparent;
 }
 
 .wallpaper-video,

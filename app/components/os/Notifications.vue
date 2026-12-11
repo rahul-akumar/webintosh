@@ -31,7 +31,7 @@
           
           <div class="notification-content">
             <div class="notification-title">{{ notification.title }}</div>
-            <div class="notification-message">{{ notification.message }}</div>
+            <div class="notification-body">{{ notification.message }}</div>
             <div v-if="notification.actions" class="notification-actions">
               <button
                 v-for="(action, index) in notification.actions"
@@ -94,24 +94,21 @@ const handleAction = (notification: ReadonlyNotification, action: Readonly<Notif
 </script>
 
 <style scoped>
-/* CSS Variables for notification theming */
-:root {
-  --notif-success: #4caf50;
-  --notif-error: #f44336;
-  --notif-warning: #ff9800;
-  --notif-message: #764ba2;
-  --notif-info: #2196f3;
-}
-
+/* Styled like the menus (a small panel floating over the desktop), from
+   theme tokens only. The accent per type comes from the shared status
+   colours; --notif-accent is set on each card, so it works under scoped
+   styles (a :root block here would be rewritten to :root[data-v-...] and
+   never match). */
 .notifications-container {
   position: fixed;
   top: 40px; /* Below menubar */
   right: 20px;
-  z-index: var(--z-notifications, 9999);
+  z-index: var(--z-notification);
   pointer-events: none;
 }
 
 .notification {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -119,47 +116,48 @@ const handleAction = (notification: ReadonlyNotification, action: Readonly<Notif
   max-width: 420px;
   margin-bottom: 10px;
   padding: 12px;
-  background: var(--bg-notification, rgba(255, 255, 255, 0.98));
-  backdrop-filter: blur(var(--blur-amount, 20px));
-  border: 1px solid var(--border-notification, rgba(0, 0, 0, 0.1));
-  border-radius: var(--notification-border-radius, 8px);
-  box-shadow: var(--bevel-raised), var(--shadow-notification, 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05));
+  background: var(--bg-system);
+  backdrop-filter: blur(var(--blur-amount));
+  border: var(--menu-border-width) solid var(--border-window);
+  border-left: 4px solid var(--notif-accent);
+  border-radius: var(--window-border-radius);
+  box-shadow: var(--bevel-raised), var(--shadow-context-menu);
+  color: var(--text-primary);
   pointer-events: auto;
   cursor: pointer;
-  transition: all var(--transition-normal, 0.2s) ease;
+  transition: all var(--transition-normal) ease;
 }
 
 .notification:hover {
   transform: translateX(-5px);
-  box-shadow: var(--bevel-raised), var(--shadow-notification-hover, 0 6px 16px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.1));
 }
 
-/* Type-specific colors */
+/* Type accents */
+.notification-info {
+  --notif-accent: var(--color-primary);
+}
+
 .notification-success {
-  border-left: 4px solid var(--notif-success);
-}
-
-.notification-error {
-  border-left: 4px solid var(--notif-error);
+  --notif-accent: var(--color-success);
 }
 
 .notification-warning {
-  border-left: 4px solid var(--notif-warning);
+  --notif-accent: var(--color-warning);
+}
+
+.notification-error {
+  --notif-accent: var(--color-danger);
 }
 
 .notification-message {
-  border-left: 4px solid var(--notif-message);
-}
-
-.notification-info {
-  border-left: 4px solid var(--notif-info);
+  --notif-accent: var(--color-secondary);
 }
 
 .notification-icon {
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .notification-icon-default {
@@ -168,33 +166,14 @@ const handleAction = (notification: ReadonlyNotification, action: Readonly<Notif
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
-  background: var(--bg-button-hover, rgba(0, 0, 0, 0.05));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--notif-accent) 12%, transparent);
+  color: var(--notif-accent);
 }
 
 .notification-icon-default svg {
   width: 20px;
   height: 20px;
-}
-
-.notification-success .notification-icon-default {
-  background: color-mix(in srgb, var(--notif-success) 10%, transparent);
-  color: var(--notif-success);
-}
-
-.notification-error .notification-icon-default {
-  background: color-mix(in srgb, var(--notif-error) 10%, transparent);
-  color: var(--notif-error);
-}
-
-.notification-warning .notification-icon-default {
-  background: color-mix(in srgb, var(--notif-warning) 10%, transparent);
-  color: var(--notif-warning);
-}
-
-.notification-message .notification-icon-default {
-  background: color-mix(in srgb, var(--notif-message) 10%, transparent);
-  color: var(--notif-message);
 }
 
 .notification-content {
@@ -205,14 +184,14 @@ const handleAction = (notification: ReadonlyNotification, action: Readonly<Notif
 .notification-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-primary, #1a1a1a);
+  color: var(--text-primary);
   margin-bottom: 4px;
   line-height: 1.2;
 }
 
-.notification-message {
+.notification-body {
   font-size: 13px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary);
   line-height: 1.4;
   word-break: break-word;
 }
@@ -227,17 +206,17 @@ const handleAction = (notification: ReadonlyNotification, action: Readonly<Notif
   padding: 4px 12px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--color-primary, var(--notif-message));
-  background: color-mix(in srgb, var(--color-primary, var(--notif-message)) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-primary, var(--notif-message)) 20%, transparent);
-  border-radius: var(--button-border-radius, 4px);
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+  border-radius: var(--button-border-radius);
   cursor: pointer;
-  transition: all var(--transition-fast, 0.12s);
+  transition: all var(--transition-fast);
 }
 
 .notification-action:hover {
-  background: color-mix(in srgb, var(--color-primary, var(--notif-message)) 20%, transparent);
-  border-color: color-mix(in srgb, var(--color-primary, var(--notif-message)) 30%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 20%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
 .notification-close {
@@ -253,9 +232,9 @@ const handleAction = (notification: ReadonlyNotification, action: Readonly<Notif
   border: none;
   cursor: pointer;
   opacity: 0.5;
-  transition: opacity var(--transition-fast, 0.12s);
+  transition: opacity var(--transition-fast);
   padding: 0;
-  color: var(--text-primary, currentColor);
+  color: var(--text-primary);
 }
 
 .notification-close:hover {

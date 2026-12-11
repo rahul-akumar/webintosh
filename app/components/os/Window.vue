@@ -34,19 +34,29 @@
 
     <div class="os-window-content">
       <slot>
-        <!-- Dynamic app content from registry with error boundary -->
-        <Suspense v-if="appComponent">
-          <component 
-            :is="appComponent" 
-            :window-id="win.id"
-          />
-          <template #fallback>
-            <div class="app-loading">
-              <span class="loading-spinner"/>
-              <span>Loading...</span>
-            </div>
-          </template>
-        </Suspense>
+        <!-- App content from the registry, isolated by an error boundary:
+             an app that fails to load or throws shows a crash screen in its
+             own window instead of breaking the desktop. -->
+        <OsAppErrorBoundary
+          v-if="appComponent"
+          v-slot="{ generation }"
+          :window-id="win.id"
+          :app-id="win.appId"
+          :fallback-name="win.title"
+        >
+          <Suspense :key="generation">
+            <component
+              :is="appComponent"
+              :window-id="win.id"
+            />
+            <template #fallback>
+              <div class="app-loading">
+                <span class="loading-spinner"/>
+                <span>Loading...</span>
+              </div>
+            </template>
+          </Suspense>
+        </OsAppErrorBoundary>
         <!-- Placeholder content for unknown apps -->
         <p v-else>This is a window body (id: {{ win.id }})</p>
       </slot>
@@ -59,6 +69,7 @@ import { computed, type CSSProperties, provide } from 'vue'
 import type { OSWindowModel } from '../../types/os'
 import { useOSStore } from '../../stores/os'
 import { getAppComponent } from '../../config/apps'
+import OsAppErrorBoundary from './AppErrorBoundary.vue'
 
 defineOptions({ name: 'OsWindow' })
 

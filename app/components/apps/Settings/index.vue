@@ -300,6 +300,7 @@
 import { ref, computed, onMounted, inject } from 'vue'
 import { useOSStore } from '../../../stores/os'
 import { useAssetUrl } from '../../../composables/useAssetUrl'
+import { wallpaperDataUrl } from '../../../utils/wallpaperImage'
 import type { OSWindowModel } from '../../../types/os'
 
 defineOptions({ name: 'SettingsApp' })
@@ -314,8 +315,9 @@ interface WallpaperConfig {
   type: string
   value: string | undefined
 }
-const currentWallpaper = ref<WallpaperConfig | null>(null)
-const currentTheme = ref('glassmorphic-light')
+// Read from the store, not copied on mount: another tab can change them.
+const currentWallpaper = computed<WallpaperConfig | null>(() => osStore.wallpaper)
+const currentTheme = computed(() => osStore.theme)
 
 // Navigation items
 const navItems = [
@@ -427,15 +429,6 @@ onMounted(() => {
       activePanel.value = panel
     }
   }
-  
-  // Load current wallpaper
-  const storedWallpaper = osStore.wallpaper
-  if (storedWallpaper) {
-    currentWallpaper.value = storedWallpaper
-  }
-  
-  // Load current theme
-  currentTheme.value = osStore.theme || 'glassmorphic-light'
 })
 
 // Set wallpaper with proper structure
@@ -448,23 +441,23 @@ const setWallpaper = (wallpaperConfig: WallpaperConfig) => {
     type: wallpaperConfig.type,
     value: wallpaperConfig.value
   }
-  
-  currentWallpaper.value = wallpaperObject
+
   osStore.setWallpaper(wallpaperObject)
 }
 
 // Handle file upload
-const handleFileUpload = (event: Event) => {
+const handleFileUpload = async (event: Event) => {
   const target = event.target as HTMLInputElement
   const file = target.files?.[0]
-  
+  // Let choosing the same file again fire another change event.
+  target.value = ''
+
   if (file && file.type.startsWith('image/')) {
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      const dataUrl = e.target?.result as string
-      setWallpaper({ type: 'image', value: dataUrl })
+    try {
+      setWallpaper({ type: 'image', value: await wallpaperDataUrl(file) })
+    } catch (err) {
+      console.error('[Settings] could not read the chosen image:', err)
     }
-    reader.readAsDataURL(file)
   }
 }
 
@@ -484,7 +477,6 @@ const handleUrlInput = () => {
 
 // Set theme
 const setTheme = (theme: string) => {
-  currentTheme.value = theme
   osStore.setTheme(theme)
 }
 </script>

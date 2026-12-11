@@ -54,6 +54,19 @@ export function useWindowEvents() {
     store.endDrag()
   }
 
+  // --- Save before the page goes away ---
+  // Saves are debounced, so a change made just before closing or reloading
+  // the tab would be lost. visibilitychange covers mobile browsers, which
+  // may discard a backgrounded tab without firing pagehide.
+
+  function onPageHide() {
+    store.flushSession()
+  }
+
+  function onVisibilityChange() {
+    if (document.visibilityState === 'hidden') store.flushSession()
+  }
+
   // --- Viewport resize handler (debounced) ---
 
   function onViewportResize() {
@@ -119,9 +132,11 @@ export function useWindowEvents() {
     // fall through to window shortcuts.
     if (overlay.activeOverlay !== null) return
 
-    // Platform-aware modifier shortcuts
-    const hasModifier = isModifierPressed(e) || e.metaKey || e.ctrlKey
-    if (!hasModifier) return
+    // OS window shortcuts take only the platform modifier (Ctrl on macOS,
+    // Alt elsewhere). Cmd/Ctrl combos belong to the browser and the focused
+    // field - accepting them here turned Cmd+Z / Ctrl+Z into Zoom and broke
+    // undo in every text field.
+    if (!isModifierPressed(e)) return
 
     const k = e.key.toLowerCase()
     switch (k) {
@@ -199,6 +214,9 @@ export function useWindowEvents() {
     window.addEventListener('blur', onWindowBlur)
     // Viewport resize
     window.addEventListener('resize', onViewportResize)
+    // Persistence
+    window.addEventListener('pagehide', onPageHide)
+    document.addEventListener('visibilitychange', onVisibilityChange)
   })
 
   onUnmounted(() => {
@@ -215,6 +233,8 @@ export function useWindowEvents() {
     window.removeEventListener('blur', onWindowBlur)
     // Viewport resize
     window.removeEventListener('resize', onViewportResize)
+    window.removeEventListener('pagehide', onPageHide)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
     if (resizeTimer) window.clearTimeout(resizeTimer)
   })
 

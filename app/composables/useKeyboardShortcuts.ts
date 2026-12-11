@@ -1,4 +1,5 @@
 import { ref, computed, onMounted } from 'vue'
+import { isMacPlatform, isOsShortcutModifier } from '../utils/shortcuts'
 
 // Detect if running on Mac
 export function useKeyboardShortcuts() {
@@ -6,8 +7,7 @@ export function useKeyboardShortcuts() {
   
   onMounted(() => {
     // Detect Mac platform
-    isMac.value = navigator.platform.toLowerCase().includes('mac') || 
-                  navigator.userAgent.toLowerCase().includes('mac')
+    isMac.value = isMacPlatform()
   })
   
   // Get the appropriate modifier key for the platform
@@ -17,13 +17,7 @@ export function useKeyboardShortcuts() {
   
   // Check if the correct modifier is pressed for the platform
   function isModifierPressed(e: KeyboardEvent): boolean {
-    if (isMac.value) {
-      // On Mac: use Ctrl (not Cmd to avoid browser conflicts)
-      return e.ctrlKey && !e.metaKey && !e.altKey
-    } else {
-      // On Windows/Linux: use Alt (not Ctrl to avoid browser conflicts)
-      return e.altKey && !e.metaKey && !e.ctrlKey
-    }
+    return isOsShortcutModifier(e, isMac.value)
   }
   
   // Format a shortcut for display
