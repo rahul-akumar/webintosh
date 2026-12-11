@@ -52,33 +52,32 @@ export function createTextEditMenuTemplate(): MenuTemplate {
     Menu.section('edit', 'Edit', [
       Menu.item('edit.undo', 'Undo', {
         command: 'textedit.undo',
-        accel: { key: 'Z', alt: true }
+        accel: { key: 'Z', native: true }
       }),
       Menu.item('edit.redo', 'Redo', {
         command: 'textedit.redo',
-        accel: { key: 'Z', alt: true, shift: true }
+        accel: { key: 'Z', native: true, shift: true }
       }),
       Menu.sep('edit.sep1'),
       Menu.item('edit.cut', 'Cut', {
         command: 'textedit.cut',
-        accel: { key: 'X', alt: true }
+        accel: { key: 'X', native: true }
       }),
       Menu.item('edit.copy', 'Copy', {
         command: 'textedit.copy',
-        accel: { key: 'C', alt: true }
+        accel: { key: 'C', native: true }
       }),
       Menu.item('edit.paste', 'Paste', {
         command: 'textedit.paste',
-        accel: { key: 'V', alt: true }
+        accel: { key: 'V', native: true }
       }),
       Menu.item('edit.pasteAndMatchStyle', 'Paste and Match Style', {
-        command: 'textedit.pasteAndMatchStyle',
-        accel: { key: 'V', alt: true, shift: true }
+        command: 'textedit.pasteAndMatchStyle'
       }),
       Menu.item('edit.delete', 'Delete'),
       Menu.item('edit.selectAll', 'Select All', {
         command: 'textedit.selectAll',
-        accel: { key: 'A', alt: true }
+        accel: { key: 'A', native: true }
       }),
       Menu.sep('edit.sep2'),
       Menu.item('edit.find', 'Find…', {
@@ -174,12 +173,10 @@ export function createTextEditMenuTemplate(): MenuTemplate {
     // View
     Menu.section('view', 'View', [
       Menu.item('view.zoomIn', 'Zoom In', {
-        command: 'textedit.zoomIn',
-        accel: { key: '=', alt: true }
+        command: 'textedit.zoomIn'
       }),
       Menu.item('view.zoomOut', 'Zoom Out', {
-        command: 'textedit.zoomOut',
-        accel: { key: '-', alt: true }
+        command: 'textedit.zoomOut'
       }),
       Menu.item('view.actualSize', 'Actual Size', {
         command: 'textedit.zoomReset',
@@ -201,8 +198,7 @@ export function createTextEditMenuTemplate(): MenuTemplate {
       }),
       Menu.sep('view.sep2'),
       Menu.item('view.enterFullScreen', 'Enter Full Screen', {
-        command: 'view.toggleFullScreen',
-        accel: { key: 'F', alt: true, shift: true }
+        command: 'view.toggleFullScreen'
       })
     ]),
 

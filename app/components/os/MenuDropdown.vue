@@ -15,10 +15,10 @@
         <li
           v-else-if="entry.role === 'item' && isVisible(entry)"
           class="menu-item"
-          :class="{ disabled: entry.enabled === false, checked: !!entry.checked, active: idx === activeIndex }"
+          :class="{ disabled: !isItemEnabled(entry), checked: !!entry.checked, active: idx === activeIndex }"
           :role="entry.checked ? 'menuitemcheckbox' : 'menuitem'"
           :aria-checked="entry.checked === true ? 'true' : undefined"
-          :aria-disabled="entry.enabled === false ? 'true' : 'false'"
+          :aria-disabled="isItemEnabled(entry) ? 'false' : 'true'"
           :tabindex="-1"
           :data-idx="idx"
           @mouseenter="onHoverIndex(idx)"
@@ -75,7 +75,7 @@ import { computed, ref, nextTick, onMounted } from 'vue'
 import type { CSSProperties } from 'vue'
 import type { MenuEntry, MenuItem, Accelerator } from '../../types/menu'
 import { formatAccelerator } from '../../types/menu'
-import { execute } from '../../utils/menuCommands'
+import { executeItem, isItemEnabled } from '../../utils/menuCommands'
 
 defineOptions({ name: 'MenuDropdown' })
 
@@ -192,11 +192,9 @@ function onHoverIndex(i: number) {
 }
 
 function onClickItem(entry: MenuItem) {
-  if (entry.enabled === false) return
-  if (entry.command) {
-    execute(entry.command, entry.args)
-    emit('executed', { id: entry.id })
-  }
+  if (!isItemEnabled(entry)) return
+  executeItem(entry)
+  emit('executed', { id: entry.id })
 }
 
 function onExecuted(payload: { id: string }) {
@@ -224,7 +222,7 @@ function onKeydown(e: KeyboardEvent) {
     case 'Enter': {
       const idx = activeIndex.value
       const entry = props.entries[idx]
-      if (entry && entry.role === 'item' && entry.enabled !== false) {
+      if (entry && entry.role === 'item' && isItemEnabled(entry)) {
         onClickItem(entry)
       }
       break

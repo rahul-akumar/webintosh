@@ -55,29 +55,29 @@ export function createFinderMenuTemplate(): MenuTemplate {
     Menu.section('edit', 'Edit', [
       Menu.item('edit.undo', 'Undo', { 
         command: 'edit.undo',
-        accel: { key: 'Z', alt: true }
+        accel: { key: 'Z', native: true }
       }),
       Menu.item('edit.redo', 'Redo', { 
         command: 'edit.redo',
-        accel: { key: 'Z', alt: true, shift: true }
+        accel: { key: 'Z', native: true, shift: true }
       }),
       Menu.sep('edit.sep1'),
       Menu.item('edit.cut', 'Cut', { 
         command: 'edit.cut',
-        accel: { key: 'X', alt: true }
+        accel: { key: 'X', native: true }
       }),
       Menu.item('edit.copy', 'Copy', { 
         command: 'edit.copy',
-        accel: { key: 'C', alt: true }
+        accel: { key: 'C', native: true }
       }),
       Menu.item('edit.paste', 'Paste', { 
         command: 'edit.paste',
-        accel: { key: 'V', alt: true }
+        accel: { key: 'V', native: true }
       }),
       Menu.sep('edit.sep2'),
       Menu.item('edit.selectAll', 'Select All', { 
         command: 'edit.selectAll',
-        accel: { key: 'A', alt: true }
+        accel: { key: 'A', native: true }
       })
     ]),
 
@@ -140,50 +140,34 @@ export function createFinderMenuTemplate(): MenuTemplate {
       })
     ]),
 
-    // Go
+    // Go: Finder's folders (its sidebar)
     Menu.section('go', 'Go', [
-      Menu.item('go.desktop', 'Desktop', {
-        command: 'finder.goTo',
-        args: { location: 'desktop' },
-        accel: { key: 'D', alt: true, shift: true }
-      }),
       Menu.item('go.documents', 'Documents', {
         command: 'finder.goTo',
-        args: { location: 'documents' },
+        args: { folder: 'documents' },
         accel: { key: 'O', alt: true, shift: true }
       }),
-      Menu.item('go.downloads', 'Downloads', {
+      Menu.item('go.images', 'Images', {
         command: 'finder.goTo',
-        args: { location: 'downloads' },
-        accel: { key: 'L', alt: true }
-      }),
-      Menu.item('go.pictures', 'Pictures', {
-        command: 'finder.goTo',
-        args: { location: 'pictures' }
+        args: { folder: 'images' }
       }),
       Menu.item('go.music', 'Music', {
         command: 'finder.goTo',
-        args: { location: 'music' }
+        args: { folder: 'music' }
       }),
       Menu.item('go.videos', 'Videos', {
         command: 'finder.goTo',
-        args: { location: 'videos' }
+        args: { folder: 'videos' }
       }),
       Menu.sep('go.sep1'),
       Menu.item('go.applications', 'Applications', {
         command: 'finder.goTo',
-        args: { location: 'applications' },
+        args: { folder: 'applications' },
         accel: { key: 'A', alt: true, shift: true }
       }),
-      Menu.item('go.utilities', 'Utilities', {
+      Menu.item('go.trash', 'Trash', {
         command: 'finder.goTo',
-        args: { location: 'utilities' },
-        accel: { key: 'U', alt: true, shift: true }
-      }),
-      Menu.sep('go.sep2'),
-      Menu.item('go.recent', 'Recent', {
-        command: 'finder.goTo',
-        args: { location: 'recent' }
+        args: { folder: 'trash' }
       })
     ]),
 
@@ -198,8 +182,8 @@ export function createFinderMenuTemplate(): MenuTemplate {
         accel: { key: 'W', alt: true }
       }),
       Menu.item('window.cycle', 'Cycle Windows', {
-        accel: { key: '`', alt: true },
-        enabled: false
+        command: 'os.cycleWindows',
+        accel: { key: '`', alt: true }
       }),
       Menu.sep('window.sep1'),
       Menu.item('window.bringAllToFront', 'Bring All to Front', {

@@ -8,8 +8,11 @@ export type MenuRole = "item" | "submenu" | "separator";
 
 /**
  * Keyboard accelerator description.
- * - key: canonical key name (case-insensitive for letter keys), e.g., 'N', 'W', '/', '`', 'F1'
- * - modifier flags indicate which modifiers must be held
+ * - key: canonical key name (case-insensitive for letter keys), e.g., 'N', 'W', '/', '`', 'Delete'
+ * - alt: the OS modifier (Ctrl on macOS, Alt elsewhere, see utils/shortcuts).
+ *   These shortcuts run the item's command (utils/accelerators).
+ * - native: the browser's own editing modifier (Cmd on macOS, Ctrl
+ *   elsewhere). Shown only: the browser and the focused field handle it.
  */
 export interface Accelerator {
   key: string;
@@ -17,6 +20,7 @@ export interface Accelerator {
   ctrl?: boolean;
   meta?: boolean;
   shift?: boolean;
+  native?: boolean;
 }
 
 /**
@@ -99,6 +103,15 @@ export function formatAccelerator(a?: Accelerator): string {
     (navigator.platform.toLowerCase().includes("mac") ||
       navigator.userAgent.toLowerCase().includes("mac"));
 
+  const key = formatKey(a.key, isMac);
+
+  // Native editing shortcuts: Cmd on macOS, Ctrl elsewhere.
+  if (a.native) {
+    return isMac
+      ? `${a.shift ? "⇧" : ""}⌘${key}`
+      : ["Ctrl", ...(a.shift ? ["Shift"] : []), key].join("+");
+  }
+
   const parts: string[] = [];
 
   // For our shortcuts, we use platform-specific modifiers
@@ -117,11 +130,15 @@ export function formatAccelerator(a?: Accelerator): string {
   if (a.meta) parts.push(isMac ? "⌘" : "Meta");
   if (a.shift) parts.push(isMac ? "⇧" : "Shift");
 
-  // Format the key
-  const key = a.key === "`" ? "`" : a.key.toUpperCase();
   parts.push(key);
 
   return isMac && parts.length > 1 ? parts.join("") : parts.join("+");
+}
+
+function formatKey(key: string, isMac: boolean): string {
+  if (key === " ") return "Space";
+  if (key.toLowerCase() === "delete") return isMac ? "⌫" : "Delete";
+  return key.toUpperCase();
 }
 
 /**

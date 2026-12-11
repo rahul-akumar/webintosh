@@ -57,12 +57,10 @@ export function createMenuTemplate(): MenuTemplate {
     Menu.section('edit', 'Edit', [
       Menu.item('edit.undo', 'Undo', {
         command: 'keystation.undo',
-        accel: { key: 'Z', alt: true },
         enabled: false
       }),
       Menu.item('edit.redo', 'Redo', {
         command: 'keystation.redo',
-        accel: { key: 'Z', alt: true, shift: true },
         enabled: false
       }),
       Menu.sep('edit.sep1'),

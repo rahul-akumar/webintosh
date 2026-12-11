@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { useOSStore } from '../../../app/stores/os'
+import { useOSStore, setCloseGuard } from '../../../app/stores/os'
 import { STORAGE_KEYS } from '../../../app/constants/storage-keys'
 import { useNotifications } from '../../../app/composables/useNotifications'
 
@@ -78,6 +78,33 @@ describe('stores/os - window CRUD', () => {
     const id2 = os.openWindow({ title: 'B' })
     os.closeWindow(id1)
     expect(os.focusedId).toBe(id2)
+  })
+})
+
+describe('stores/os - asking before closing', () => {
+  it('keeps the window open while its guard asks, and closes it when forced', () => {
+    const os = useOSStore()
+    const id = os.openWindow({ title: 'Untitled' })
+    const stop = setCloseGuard(id, () => true)
+
+    os.closeWindow(id)
+    expect(os.windows.map((w) => w.id)).toEqual([id])
+    os.closeWindow(id, { force: true })
+    expect(os.windows).toEqual([])
+    stop()
+  })
+
+  it('closes at once when the guard has nothing to ask, or has stopped asking', () => {
+    const os = useOSStore()
+    const a = os.openWindow({ title: 'A' })
+    const b = os.openWindow({ title: 'B' })
+    setCloseGuard(a, () => false)
+    const stop = setCloseGuard(b, () => true)
+    stop()
+
+    os.closeWindow(a)
+    os.closeWindow(b)
+    expect(os.windows).toEqual([])
   })
 })
 

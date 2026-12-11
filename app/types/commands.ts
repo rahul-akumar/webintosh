@@ -98,7 +98,7 @@ export interface CommandPayloads {
   'finder.toggleStatusBar': undefined
   'finder.toggleSidebar': undefined
   'finder.toggleIconPreview': undefined
-  'finder.goTo': { path: string }
+  'finder.goTo': { folder: string }
   'finder.bringAllToFront': undefined
   'finder.open': undefined
   'finder.moveToTrash': undefined

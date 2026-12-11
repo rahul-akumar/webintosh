@@ -57,7 +57,7 @@
 import { computed, ref } from 'vue'
 import { useOSStore } from '../../stores/os'
 import { useAppsStore } from '../../stores/apps'
-import { getSystemMenuTemplate, getAppMenuTemplate } from './menus'
+import { resolveMenuTemplate } from './menus'
 import { useAssetUrl } from '../../composables/useAssetUrl'
 import { useClock } from '../../composables/useClock'
 import OsMenuDropdown from './MenuDropdown.vue'
@@ -75,12 +75,7 @@ useClock()
 // Resolve active template - default to system menu when no windows are open
 const activeTemplate = computed(() => {
   const appId = store.activeAppId
-  if (!appId) {
-    // Default to system menu when no app is focused
-    return getSystemMenuTemplate()
-  }
-  const title = apps.registry[appId]?.title
-  return getAppMenuTemplate(appId, title)
+  return resolveMenuTemplate(appId, appId ? apps.registry[appId]?.title : undefined)
 })
 
 // Get the active app name for display

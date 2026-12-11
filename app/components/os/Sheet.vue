@@ -21,7 +21,7 @@
           v-for="action in actions"
           :key="action.label"
           :type="action.primary ? 'submit' : 'button'"
-          :class="['os-sheet-button', { primary: action.primary }]"
+          :class="['os-sheet-button', { primary: action.primary, apart: action.apart }]"
           :disabled="action.disabled"
           @click="action.primary ? undefined : action.run()"
         >
@@ -41,6 +41,8 @@ export interface SheetAction {
   /** The default button: Enter runs it. One per sheet, listed last. */
   primary?: boolean
   disabled?: boolean
+  /** Set apart at the start of the row: the choice that loses work (Don't Save). */
+  apart?: boolean
 }
 
 defineOptions({ name: 'OsSheet' })
@@ -161,6 +163,10 @@ onMounted(() => {
   box-shadow: var(--bevel-raised-thin);
   cursor: pointer;
   transition: background var(--transition-fast);
+}
+
+.os-sheet-button.apart {
+  margin-inline-end: auto;
 }
 
 .os-sheet-button:hover {
