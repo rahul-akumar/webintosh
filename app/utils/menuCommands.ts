@@ -5,6 +5,7 @@
 import { type CommandId, type CommandPayloads, type AnyCommandHandler, getArg } from '../types/commands'
 import { useOSStore } from '../stores/os'
 import { useAppsStore } from '../stores/apps'
+import type { WindowId } from '../types/os'
 
 // Re-export types for convenience
 export type { CommandId, CommandPayloads }
@@ -51,6 +52,38 @@ export function register<K extends CommandId>(
   handler: CommandPayloads[K] extends undefined ? () => void : (args: CommandPayloads[K]) => void
 ): void {
   registry[command] = handler as AnyCommandHandler
+}
+
+/** Command id -> the handler of each window that registered one. */
+const windowHandlers = new Map<CommandId, Map<WindowId, () => void>>()
+
+/**
+ * Register one window's handlers, for an app that can have several windows
+ * open. The command runs the focused window's handler, so File > Save acts
+ * on the document in use, not the one opened last. Call the returned
+ * function when the window's app unmounts.
+ */
+export function registerForWindow(
+  windowId: WindowId,
+  handlers: Partial<Record<CommandId, () => void>>,
+): () => void {
+  const commands = Object.keys(handlers) as CommandId[]
+  for (const command of commands) {
+    let byWindow = windowHandlers.get(command)
+    if (!byWindow) {
+      const handlersByWindow = new Map<WindowId, () => void>()
+      byWindow = handlersByWindow
+      windowHandlers.set(command, handlersByWindow)
+      registry[command] = () => {
+        const focused = useOSStore().focusedId
+        if (focused !== null) handlersByWindow.get(focused)?.()
+      }
+    }
+    byWindow.set(windowId, handlers[command]!)
+  }
+  return () => {
+    for (const command of commands) windowHandlers.get(command)?.delete(windowId)
+  }
 }
 
 /**

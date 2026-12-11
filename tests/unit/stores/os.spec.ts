@@ -942,6 +942,46 @@ describe('stores/os - saving', () => {
     expect(titles()).toEqual(['Wallpaper not saved'])
   })
 
+  it('keeps a window\'s app state with it, and drops it when the window closes', () => {
+    const os = useOSStore()
+    const id = os.openWindow({ title: 'Doc', appId: 'textedit' })
+    os.setAppState(id, { html: '<b>hi</b>' })
+    os.flushSession()
+    expect(savedSession().windows[0].appState).toEqual({ html: '<b>hi</b>' })
+
+    os.closeWindow(id)
+    os.flushSession()
+    expect(savedSession().windows).toEqual([])
+  })
+
+  it('leaves out the largest document when the layout is over quota, and says so once', () => {
+    limitStorage(10_000)
+    const os = useOSStore()
+    const big = os.openWindow({ title: 'Big', appId: 'textedit' })
+    const small = os.openWindow({ title: 'Small', appId: 'textedit' })
+    os.setAppState(small, { html: 'small' })
+    os.setAppState(big, { html: 'x'.repeat(20_000) })
+    os.saveSessionImmediate()
+
+    const saved = savedSession().windows
+    expect(saved.map((w: { title: string }) => w.title)).toEqual(['Big', 'Small'])
+    expect(saved[0].appState).toBeNull()
+    expect(saved[1].appState).toEqual({ html: 'small' })
+    expect(os.saveProblem).toBe('document')
+
+    // Still too large: no second notice, and a settings save doesn't hide it.
+    os.saveSessionImmediate()
+    os.setTheme('retro-95')
+    expect(os.saveProblem).toBe('document')
+    expect(titles()).toEqual(['Document not saved'])
+
+    // Once it fits again, the problem clears.
+    os.setAppState(big, { html: 'trimmed' })
+    os.saveSessionImmediate()
+    expect(savedSession().windows[0].appState).toEqual({ html: 'trimmed' })
+    expect(os.saveProblem).toBeNull()
+  })
+
   it('reports when nothing can be saved, and clears the problem once a save succeeds', () => {
     limitStorage(0)
     const os = useOSStore()

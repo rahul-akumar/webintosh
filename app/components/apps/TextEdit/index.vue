@@ -206,7 +206,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, reactive, watch, nextTick } from 'vue'
 import { useOSStore } from '../../../stores/os'
-import { register } from '../../../utils/menuCommands'
+import { registerForWindow } from '../../../utils/menuCommands'
 import { sanitizeHtml } from '../../../utils/sanitizeHtml'
 
 defineOptions({ name: 'TextEditApp' })
@@ -231,27 +231,42 @@ const activeFormats = reactive({
   insertOrderedList: false
 })
 
-const documentTitle = ref('Untitled')
+const props = defineProps<{
+  windowId: number
+}>()
+
+const osStore = useOSStore()
+const ownWindow = () => osStore.windows.find(w => w.id === props.windowId)
+
+// The window title is the document's name, saved with the window, so a
+// restored document gets its name back from it.
+const documentTitle = ref(ownWindow()?.title || 'Untitled')
 const showSaveModal = ref(false)
 const saveFilename = ref('')
 const saveInput = ref<HTMLInputElement>()
 
-// Get current window ID from props or context
-const props = defineProps<{
-  windowId?: number
-}>()
-
-const osStore = useOSStore()
-
 // Update window title when document title changes
 watch(documentTitle, (newTitle) => {
-  if (props.windowId) {
-    const window = osStore.windows.find(w => w.id === props.windowId)
-    if (window) {
-      window.title = newTitle
-    }
+  const window = ownWindow()
+  if (window) {
+    window.title = newTitle
+    osStore.saveSession()
   }
 })
+
+// The document's text is kept with its window (OSWindowModel.appState), so
+// it survives a reload and goes when the window is closed.
+const keepDocument = () => {
+  if (!editor.value) return
+  osStore.setAppState(props.windowId, { html: editor.value.innerHTML })
+}
+
+// Storage is untrusted (it can be edited, or written by an older version),
+// so restored text is cleaned like pasted text.
+const restoreDocument = () => {
+  const html = ownWindow()?.appState?.html
+  if (editor.value && typeof html === 'string') editor.value.innerHTML = sanitizeHtml(html)
+}
 
 // Command handlers for menu items
 const handleBold = () => format('bold')
@@ -421,6 +436,7 @@ const changeFontSize = () => {
 const onInput = () => {
   // Update active formats on input
   updateActiveFormats()
+  keepDocument()
 }
 
 const handleKeyDown = (e: KeyboardEvent) => {
@@ -538,45 +554,45 @@ const saveDocument = () => {
   closeSaveModal()
 }
 
+// Menu commands act on the focused TextEdit window (see registerForWindow).
+let unregisterCommands: (() => void) | null = null
+
 onMounted(() => {
-  // Register all command handlers
-  register('textedit.save', handleSaveCommand)
-  register('textedit.saveAs', handleSaveAs)
-  register('textedit.open', handleOpen)
-  register('textedit.print', handlePrint)
-  
-  // Edit commands  
-  register('textedit.undo', handleUndo)
-  register('textedit.redo', handleRedo)
-  register('textedit.cut', handleCut)
-  register('textedit.copy', handleCopy)
-  register('textedit.paste', handlePaste)
-  register('textedit.pasteAndMatchStyle', handlePasteAndMatchStyle)
-  register('textedit.selectAll', handleSelectAll)
-  
-  // Format commands
-  register('textedit.bold', handleBold)
-  register('textedit.italic', handleItalic)
-  register('textedit.underline', handleUnderline)
-  register('textedit.strikethrough', handleStrikethrough)
-  register('textedit.alignLeft', handleAlignLeft)
-  register('textedit.alignCenter', handleAlignCenter)
-  register('textedit.alignRight', handleAlignRight)
-  register('textedit.justify', handleJustify)
-  register('textedit.bulletList', handleBulletList)
-  register('textedit.numberedList', handleNumberedList)
-  register('textedit.increaseIndent', handleIncreaseIndent)
-  register('textedit.decreaseIndent', handleDecreaseIndent)
-  register('textedit.clearFormatting', handleClearFormatting)
-  register('textedit.fontSizeSmaller', handleFontSizeSmaller)
-  register('textedit.fontSizeLarger', handleFontSizeLarger)
-  
-  // View commands
-  register('textedit.zoomIn', handleZoomIn)
-  register('textedit.zoomOut', handleZoomOut)
-  register('textedit.zoomReset', handleZoomReset)
-  register('textedit.toggleToolbar', handleToggleToolbar)
-  
+  restoreDocument()
+
+  unregisterCommands = registerForWindow(props.windowId, {
+    'textedit.save': handleSaveCommand,
+    'textedit.saveAs': handleSaveAs,
+    'textedit.open': handleOpen,
+    'textedit.print': handlePrint,
+    'textedit.undo': handleUndo,
+    'textedit.redo': handleRedo,
+    'textedit.cut': handleCut,
+    'textedit.copy': handleCopy,
+    'textedit.paste': handlePaste,
+    'textedit.pasteAndMatchStyle': handlePasteAndMatchStyle,
+    'textedit.selectAll': handleSelectAll,
+    'textedit.bold': handleBold,
+    'textedit.italic': handleItalic,
+    'textedit.underline': handleUnderline,
+    'textedit.strikethrough': handleStrikethrough,
+    'textedit.alignLeft': handleAlignLeft,
+    'textedit.alignCenter': handleAlignCenter,
+    'textedit.alignRight': handleAlignRight,
+    'textedit.justify': handleJustify,
+    'textedit.bulletList': handleBulletList,
+    'textedit.numberedList': handleNumberedList,
+    'textedit.increaseIndent': handleIncreaseIndent,
+    'textedit.decreaseIndent': handleDecreaseIndent,
+    'textedit.clearFormatting': handleClearFormatting,
+    'textedit.fontSizeSmaller': handleFontSizeSmaller,
+    'textedit.fontSizeLarger': handleFontSizeLarger,
+    'textedit.zoomIn': handleZoomIn,
+    'textedit.zoomOut': handleZoomOut,
+    'textedit.zoomReset': handleZoomReset,
+    'textedit.toggleToolbar': handleToggleToolbar,
+  })
+
   // Add selection change listener to update toolbar states
   document.addEventListener('selectionchange', handleSelectionChange)
   
@@ -591,6 +607,7 @@ onMounted(() => {
 onUnmounted(() => {
   // Clean up event listeners
   document.removeEventListener('selectionchange', handleSelectionChange)
+  unregisterCommands?.()
 })
 </script>
 

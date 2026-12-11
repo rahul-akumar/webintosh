@@ -49,7 +49,8 @@ interface OSState {
   desktopPadding: number
   /**
    * Why the last save fell short, if it did: 'wallpaper' when everything
-   * but an uploaded wallpaper was saved, 'storage' when nothing could be.
+   * but an uploaded wallpaper was saved, 'document' when everything but a
+   * window's document was, 'storage' when nothing could be.
    * Each change is reported to the user once; a full save clears it.
    */
   saveProblem: SaveProblem | null
@@ -57,12 +58,16 @@ interface OSState {
   tabId: string
 }
 
-export type SaveProblem = 'wallpaper' | 'storage'
+export type SaveProblem = 'wallpaper' | 'document' | 'storage'
 
 const SAVE_PROBLEM_NOTICES: Record<SaveProblem, { title: string; message: string }> = {
   wallpaper: {
     title: 'Wallpaper not saved',
     message: 'This image is too large to keep after a reload. Your other changes are saved.',
+  },
+  document: {
+    title: 'Document not saved',
+    message: 'This document is too large to keep after a reload. Your other changes are saved.',
   },
   storage: {
     title: 'Changes not saved',
@@ -236,6 +241,7 @@ export const useOSStore = defineStore('os', {
           lastNormalRect: w.lastNormalRect ?? null,
           snapped: w.snapped ?? null,
           preSnapRect: w.preSnapRect ?? null,
+          appState: w.appState ?? null,
         })),
         nextWindowId: this.nextWindowId,
         nextZ: this.nextZ,
@@ -244,10 +250,25 @@ export const useOSStore = defineStore('os', {
 
     _writeToStorage(): void {
       if (!this._ownsLayout()) return
-      if (writeJson(STORAGE_KEYS.SESSION, this._windowsSnapshot())) {
+      const snapshot = this._windowsSnapshot()
+      if (writeJson(STORAGE_KEYS.SESSION, snapshot)) {
         // Settings are saved separately and may still be short a wallpaper.
-        if (this.saveProblem === 'storage') this._setSaveProblem(null)
+        if (this.saveProblem === 'storage' || this.saveProblem === 'document') this._setSaveProblem(null)
         return
+      }
+      // A document (an app's state, such as text with pasted images) is the
+      // only part of the layout that can grow past the quota. Leave out the
+      // largest until the rest fits; those windows reopen empty.
+      const sized = snapshot.windows
+        .filter((w) => w.appState)
+        .map((w) => ({ w, size: JSON.stringify(w.appState).length }))
+        .sort((a, b) => b.size - a.size)
+      for (const { w } of sized) {
+        w.appState = null
+        if (writeJson(STORAGE_KEYS.SESSION, snapshot)) {
+          this._setSaveProblem('document')
+          return
+        }
       }
       this._setSaveProblem('storage')
     },
@@ -255,7 +276,8 @@ export const useOSStore = defineStore('os', {
     _writeSettings(): void {
       const settings = useSessionStore().getSnapshot()
       if (writeJson(STORAGE_KEYS.SETTINGS, settings)) {
-        this._setSaveProblem(null)
+        // A document left out of the layout is still left out.
+        if (this.saveProblem !== 'document') this._setSaveProblem(null)
         return
       }
       // An uploaded wallpaper (a data: URL) is the only field that can grow
@@ -740,6 +762,14 @@ export const useOSStore = defineStore('os', {
       if (!w) return
       if (w.displayState === 'minimized') this.restoreWindow(id)
       else this.minimizeWindow(id)
+    },
+
+    /** Keep what the app in a window needs after a reload (see OSWindowModel.appState). */
+    setAppState(id: WindowId, state: Record<string, unknown>): void {
+      const w = this.windows.find((w) => w.id === id)
+      if (!w) return
+      w.appState = state
+      this.saveSession()
     },
 
     setWindowRect(id: WindowId, rect: Partial<OSWindowRect>): void {

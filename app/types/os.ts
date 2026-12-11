@@ -64,6 +64,11 @@ export interface OSWindowModel {
 
   // Custom metadata for app initialization
   metadata?: Record<string, unknown>;
+
+  // What the app in the window keeps across reloads (TextEdit: its
+  // document), saved with the window and gone when it closes. JSON only;
+  // the app validates it when it reads it back, as storage is untrusted.
+  appState?: Record<string, unknown>;
 }
 
 /**
