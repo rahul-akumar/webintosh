@@ -2,8 +2,13 @@
    Webintosh Theme System
    =========================== */
 
-/* Base Theme Variables */
-:root {
+/* Base Theme Variables.
+   Declared on [data-theme] as well as :root, so that a theme id on any
+   element makes that subtree a complete instance of the theme: without
+   this, a knob the theme leaves at its default would inherit the active
+   theme's value instead. Settings draws its theme swatches this way. */
+:root,
+[data-theme] {
   --font-system: 'Satoshi', 'Satoshi Fallback: BlinkMacSystemFont', 'Satoshi Fallback: Segoe UI',
     'Satoshi Fallback: Helvetica Neue', 'Satoshi Fallback: Arial', 'Satoshi Fallback: Noto Sans', sans-serif;
   /* Colors */
@@ -112,6 +117,15 @@
      every theme, the dark ones included, where it left the theme's light
      text unreadable - so a dark theme has to set this. */
   --bg-document: #FFFFFF;
+
+  /* A caption laid over a picture (wallpaper thumbnails). The picture is
+     not the theme's, so this stays light on dark in every theme. */
+  --bg-caption: rgba(0, 0, 0, 0.5);
+  --text-caption: #FFFFFF;
+  --shadow-caption-text: 0 1px 2px rgba(0, 0, 0, 0.5);
+
+  /* Behind a picture or video that has not loaded yet. */
+  --bg-media: #1a1a1a;
 }
 
 body {

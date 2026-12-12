@@ -21,12 +21,16 @@ Chrome.
 `app/assets/css/themes.css` is the whole theme system and the only place colours
 belong. `:root` holds shared tokens plus documented defaults for every chrome
 knob; each `[data-theme="<id>"]` block redefines the same set. `app/stores/session.ts`
-owns persistence and `applyTheme()`.
+owns persistence and `applyTheme()`. The defaults are declared on `[data-theme]`
+as well as `:root`, so a theme id on any element makes that subtree a complete
+instance of the theme (Settings draws its theme swatches this way).
 
 Two rules that the themes depend on:
 
 - Components must consume tokens, never hardcode a colour, radius or shadow.
   A hardcoded value is invisible until a theme needs a different one.
+  `tests/unit/themeColours.spec.ts` enforces this for colours and lists the
+  components not yet cleaned.
 - A new knob must have a `:root` default that reproduces what the existing
   themes already rendered, so adding it changes nothing until a theme opts in.
   Verify by replaying the same scripted session against every theme before and
