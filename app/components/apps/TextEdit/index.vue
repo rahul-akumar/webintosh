@@ -126,18 +126,17 @@
           <option value="'Comic Sans MS', cursive">Comic Sans</option>
         </select>
 
-        <select 
-          v-model="selectedSize" 
+        <select
           class="size-selector"
-          @change="changeFontSize"
+          aria-label="Font size"
+          @change="handleSizeChosen"
         >
-          <option value="1">8pt</option>
-          <option value="2">10pt</option>
-          <option value="3">12pt</option>
-          <option value="4">14pt</option>
-          <option value="5">18pt</option>
-          <option value="6">24pt</option>
-          <option value="7">36pt</option>
+          <option
+            v-for="size in sizeChoices"
+            :key="size"
+            :value="size"
+            :selected="size === selectedSize"
+          >{{ size }}</option>
         </select>
       </div>
 
@@ -256,19 +255,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, onUnmounted, reactive, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, onUnmounted, reactive, watch, nextTick } from 'vue'
 import { useOSStore, setCloseGuard } from '../../../stores/os'
 import { useDocumentsStore, cleanName, MAX_NAME_LENGTH, type DocumentInfo } from '../../../stores/documents'
 import { registerForWindow } from '../../../utils/menuCommands'
 import { sanitizeHtml } from '../../../utils/sanitizeHtml'
 import { debounce } from '../../../utils/debounce'
+import { fontSizeChoices, markerFontSize, roundFontSize, stepFontSize } from '../../../utils/fontSizes'
 import OsSheet from '../../os/Sheet.vue'
 
 defineOptions({ name: 'TextEditApp' })
 
 const editor = ref<HTMLElement>()
 const selectedFont = ref("-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif")
-const selectedSize = ref("3")
+// The size of the text at the caret, in CSS pixels. Read from the editor once
+// it is mounted, so the stylesheet is the one place the default size lives.
+const selectedSize = ref(14)
+const sizeChoices = computed(() => fontSizeChoices(selectedSize.value))
 const showToolbar = ref(true)
 const currentZoom = ref(100)
 
@@ -369,7 +372,10 @@ const keepDocument = () => {
 // Storage is untrusted (it can be edited, or written by an older version),
 // so restored text is cleaned like pasted text.
 const show = (html: string) => {
-  if (editor.value) editor.value.innerHTML = sanitizeHtml(html)
+  if (!editor.value) return
+  editor.value.innerHTML = sanitizeHtml(html)
+  marked = null
+  settleFontSizes()
 }
 
 const restoreDocument = async () => {
@@ -442,19 +448,11 @@ const handleSelectAll = () => {
 }
 
 const handleFontSizeSmaller = () => {
-  const currentSizeIndex = parseInt(selectedSize.value)
-  if (currentSizeIndex > 1) {
-    selectedSize.value = String(currentSizeIndex - 1)
-    changeFontSize()
-  }
+  applyFontSize(stepFontSize(selectedSize.value, -1))
 }
 
 const handleFontSizeLarger = () => {
-  const currentSizeIndex = parseInt(selectedSize.value)
-  if (currentSizeIndex < 7) {
-    selectedSize.value = String(currentSizeIndex + 1)
-    changeFontSize()
-  }
+  applyFontSize(stepFontSize(selectedSize.value, 1))
 }
 
 const handleZoomIn = () => {
@@ -568,9 +566,15 @@ const updateActiveFormats = () => {
     }
   }
   
-  const fontSize = document.queryCommandValue('fontSize')
-  if (fontSize) {
-    selectedSize.value = fontSize
+  // The size menu shows the size the text is drawn at. Other windows' text
+  // is not this menu's business, so it keeps its value while the selection
+  // is elsewhere.
+  const range = ownRange()
+  if (range) {
+    const typed = typingSizeAt(range)
+    if (typed === null) typingSize = null
+    const size = typed ?? sizesIn(range)[0] ?? sizeOfText(range.startContainer)
+    if (size > 0) selectedSize.value = size
   }
 }
 
@@ -578,11 +582,103 @@ const changeFont = () => {
   format('fontName', selectedFont.value)
 }
 
-const changeFontSize = () => {
-  format('fontSize', selectedSize.value)
+/** The size a node's text is drawn at, in CSS pixels. Zooming the page does not change it. */
+const sizeOfText = (node: Node): number => {
+  const element = node instanceof Element ? node : node.parentElement
+  return element ? roundFontSize(parseFloat(getComputedStyle(element).fontSize)) : NaN
+}
+
+/** This document's selection, or null while the selection is somewhere else. */
+const ownRange = (): Range | null => {
+  const selection = document.getSelection()
+  if (!editor.value || !selection?.rangeCount) return null
+  const range = selection.getRangeAt(0)
+  return editor.value.contains(range.commonAncestorContainer) ? range : null
+}
+
+/** The sizes of the text a range covers, in document order: for a caret, of the text it is in. */
+const sizesIn = (range: Range): number[] => {
+  const root = range.commonAncestorContainer
+  if (range.collapsed || root instanceof Text) return [sizeOfText(range.startContainer)]
+  const sizes: number[] = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    if (!node.length || !range.intersectsNode(node)) continue
+    // A range often starts at the very end of the text before it, or ends at
+    // the very start of the text after: neither is selected.
+    if (node === range.startContainer && range.startOffset >= node.length) continue
+    if (node === range.endContainer && range.endOffset === 0) continue
+    sizes.push(sizeOfText(node))
+  }
+  return sizes
+}
+
+// The browser's size command only writes HTML's seven legacy sizes, as
+// <font size="1"> to "7". So one of them is used as a marker: the command
+// writes it, and settleFontSizes() rewrites it as the size that was asked for.
+// The browser still does the hard part - splitting the selection across
+// elements and paragraphs, in one step that Undo takes back.
+let marked: { size: string; px: number } | null = null
+
+// A size chosen with nothing selected is for what is typed next. The browser
+// holds it until then, and drops it if the caret moves first; this mirrors
+// that, so the menu can show it meanwhile.
+let typingSize: { node: Node; offset: number; px: number } | null = null
+
+const typingSizeAt = (range: Range): number | null =>
+  typingSize && range.collapsed && range.startContainer === typingSize.node && range.startOffset === typingSize.offset
+    ? typingSize.px
+    : null
+
+/**
+ * Rewrites every legacy size in the document as a style: the marker as the
+ * size it stands for, any other (pasted, or saved by an older version) as the
+ * size it is drawn at, which changes nothing on screen. The elements stay, so
+ * Undo still finds what it put there.
+ */
+const settleFontSizes = () => {
+  const fonts = editor.value?.querySelectorAll<HTMLElement>('font[size]') ?? []
+  for (const font of fonts) {
+    const isMarker = marked !== null && font.getAttribute('size') === marked.size
+    font.style.fontSize = isMarker ? `${marked!.px}px` : getComputedStyle(font).fontSize
+    font.removeAttribute('size')
+  }
+}
+
+const applyFontSize = (px: number) => {
+  const el = editor.value
+  if (!el) return
+  if (!ownRange()) refocusEditor()
+  const range = ownRange()
+  if (!range) return
+
+  // The command skips text already drawn at the size it is given, so the
+  // marker is a size none of this text has.
+  marked = { size: markerFontSize(sizesIn(range)), px }
+  // For a selection this fires `input`, which settles and saves the document.
+  document.execCommand('fontSize', false, marked.size)
+  settleFontSizes()
+
+  const after = ownRange()
+  typingSize = after?.collapsed ? { node: after.startContainer, offset: after.startOffset, px } : null
+  el.focus()
+  updateActiveFormats()
+}
+
+const handleSizeChosen = (event: Event) => {
+  const menu = event.target as HTMLSelectElement
+  const px = Number(menu.value)
+  if (px > 0) applyFontSize(px)
+  // The menu shows the text's size, not the choice: put it back if they differ.
+  void nextTick(() => {
+    menu.value = String(selectedSize.value)
+  })
 }
 
 const onInput = () => {
+  // Typing after a size was chosen, a paste and the size command itself can
+  // all leave a legacy size behind: rewrite it before the document is saved.
+  settleFontSizes()
   // Update active formats on input
   updateActiveFormats()
   keepDocument()
@@ -843,6 +939,8 @@ onMounted(() => {
   editor.value?.addEventListener('click', updateActiveFormats)
   editor.value?.addEventListener('keyup', updateActiveFormats)
   
+  if (editor.value) selectedSize.value = sizeOfText(editor.value)
+
   // Set initial alignment state
   updateActiveFormats()
 })
