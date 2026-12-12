@@ -12,7 +12,6 @@ import { join } from 'node:path'
 
 /** Components that still hardcode colours. Cleaning one up means deleting its line. */
 const NOT_YET_CLEAN = [
-  'app/components/OsBootScreen.vue',
   'app/components/apps/Shortcuts/index.vue',
   'app/components/os/DesktopIcon.vue',
   'app/components/os/DockItem.vue',

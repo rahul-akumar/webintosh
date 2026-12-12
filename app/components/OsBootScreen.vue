@@ -225,7 +225,7 @@ onUnmounted(() => {
 .boot-screen {
   position: fixed;
   inset: 0;
-  background: #0a0a0a;
+  background: var(--bg-boot);
   display: flex;
   flex-direction: column;
   font-family: 'JetBrains Mono', 'JetBrains Mono Fallback: Courier New', 'JetBrains Mono Fallback: Roboto Mono',
@@ -240,7 +240,7 @@ onUnmounted(() => {
   padding: 24px 32px;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #333 #0a0a0a;
+  scrollbar-color: var(--bg-boot-scrollbar) var(--bg-boot);
 }
 
 .boot-lines {
@@ -252,7 +252,7 @@ onUnmounted(() => {
 .boot-line {
   font-size: 13px;
   line-height: 1.6;
-  color: #00ff00;
+  color: var(--text-boot);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -272,21 +272,21 @@ onUnmounted(() => {
 }
 
 .boot-line.highlight {
-  color: #00ffff;
+  color: var(--text-boot-highlight);
   font-weight: bold;
-  text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+  text-shadow: var(--shadow-boot-highlight);
 }
 
 .boot-line.success {
-  color: #00ff88;
+  color: var(--text-boot-success);
 }
 
 .boot-line.error {
-  color: #ff4444;
+  color: var(--text-boot-error);
 }
 
 .prefix {
-  color: #666;
+  color: var(--text-boot-dim);
 }
 
 .text {
@@ -300,15 +300,15 @@ onUnmounted(() => {
 
 .status.ok,
 .status.done {
-  color: #00ff00;
+  color: var(--text-boot);
 }
 
 .status.fail {
-  color: #ff4444;
+  color: var(--text-boot-error);
 }
 
 .status.warn {
-  color: #ffaa00;
+  color: var(--text-boot-warn);
 }
 
 .cursor-line {
@@ -316,7 +316,7 @@ onUnmounted(() => {
 }
 
 .cursor {
-  color: #00ff00;
+  color: var(--text-boot);
   animation: blink 0.7s step-end infinite;
 }
 
@@ -327,7 +327,7 @@ onUnmounted(() => {
 
 .boot-footer {
   padding: 16px 32px;
-  border-top: 1px solid #222;
+  border-top: 1px solid var(--border-boot);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -336,7 +336,7 @@ onUnmounted(() => {
 
 .skip-hint {
   font-size: 11px;
-  color: #666;
+  color: var(--text-boot-dim);
   text-transform: uppercase;
   letter-spacing: 1px;
 }
@@ -345,16 +345,16 @@ onUnmounted(() => {
   flex: 1;
   max-width: 300px;
   height: 4px;
-  background: #222;
+  background: var(--border-boot);
   border-radius: 2px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #00ff00, #00ffaa);
+  background: var(--bg-boot-progress);
   transition: width 0.3s ease-out;
-  box-shadow: 0 0 8px rgba(0, 255, 0, 0.5);
+  box-shadow: var(--shadow-boot-progress);
 }
 
 /* Scanline effect */
@@ -364,8 +364,8 @@ onUnmounted(() => {
   inset: 0;
   background: repeating-linear-gradient(
     0deg,
-    rgba(0, 0, 0, 0.15),
-    rgba(0, 0, 0, 0.15) 1px,
+    var(--bg-boot-scanline),
+    var(--bg-boot-scanline) 1px,
     transparent 1px,
     transparent 2px
   );
@@ -381,7 +381,7 @@ onUnmounted(() => {
   background: radial-gradient(
     ellipse at center,
     transparent 0%,
-    rgba(0, 0, 0, 0.3) 100%
+    var(--bg-boot-vignette) 100%
   );
   pointer-events: none;
   z-index: 5;

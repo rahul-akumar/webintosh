@@ -126,6 +126,24 @@
 
   /* Behind a picture or video that has not loaded yet. */
   --bg-media: #1a1a1a;
+
+  /* Boot screen: a green-on-black terminal behind scanlines. It comes
+     before the desktop, so it has looked the same in every theme; a theme
+     may still give the machine a boot of its own. */
+  --bg-boot: #0a0a0a;
+  --bg-boot-scrollbar: #333;
+  --bg-boot-progress: linear-gradient(90deg, #00ff00, #00ffaa);
+  --bg-boot-scanline: rgba(0, 0, 0, 0.15);
+  --bg-boot-vignette: rgba(0, 0, 0, 0.3);
+  --text-boot: #00ff00;
+  --text-boot-dim: #666;
+  --text-boot-highlight: #00ffff;
+  --text-boot-success: #00ff88;
+  --text-boot-error: #ff4444;
+  --text-boot-warn: #ffaa00;
+  --border-boot: #222;
+  --shadow-boot-highlight: 0 0 10px rgba(0, 255, 255, 0.5);
+  --shadow-boot-progress: 0 0 8px rgba(0, 255, 0, 0.5);
 }
 
 body {
