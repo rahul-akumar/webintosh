@@ -706,8 +706,8 @@ export const useOSStore = defineStore('os', {
       // Respect the minimizable flag here, at the single chokepoint used by
       // the window control button, toggleMinimize(), the Window menu's
       // Minimize command, and its accelerator - so none of those paths can
-      // orphan a window whose appId has no Dock entry (e.g. KeyStation's
-      // Keyboard Layout Guide) by minimizing it with no way back.
+      // orphan a window whose appId has no Dock entry (an app's helper
+      // window) by minimizing it with no way back.
       if (w.minimizable === false) return
 
       // Start minimize animation

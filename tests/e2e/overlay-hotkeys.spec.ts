@@ -109,24 +109,3 @@ test.describe('app switcher hotkey', () => {
     expect(focusedTitle).toBe('System Settings')
   })
 })
-
-test.describe('KeyStation does not fight the overlays', () => {
-  test('typing a launcher query plays no notes while KeyStation is open', async ({ page }) => {
-    await openAppFromDesktop(page, 'KeyStation')
-    await expect(page.locator('.key').first()).toBeVisible()
-
-    // Sanity: with no overlay, letter keys DO light up piano keys.
-    await page.keyboard.down('A')
-    await expect(page.locator('.key.active').first()).toBeVisible()
-    await page.keyboard.up('A')
-    await expect(page.locator('.key.active')).toHaveCount(0)
-
-    // With the launcher open, the same key must not play.
-    await page.keyboard.press('Control+Space')
-    await expect(page.getByTestId('os-launcher')).toBeAttached()
-    await page.keyboard.down('A')
-    await expect(page.locator('.key.active')).toHaveCount(0)
-    await page.keyboard.up('A')
-    await page.keyboard.press('Escape')
-  })
-})

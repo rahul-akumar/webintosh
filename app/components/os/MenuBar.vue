@@ -82,8 +82,8 @@ const activeTemplate = computed(() => {
 const activeAppName = computed(() => {
   const appId = store.activeAppId
   if (!appId) return 'Webintosh'
-  // Apps outside appRegistry (e.g. KeyStation's Keyboard Layout Guide helper
-  // window) have no registry entry - fall back to the focused window's own
+  // An app can open a helper window under an id that is not in appRegistry:
+  // it has no registry entry - fall back to the focused window's own
   // title rather than the generic "App" placeholder.
   return apps.registry[appId]?.title ?? store.focused?.title ?? 'App'
 })

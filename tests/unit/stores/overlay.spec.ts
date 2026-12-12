@@ -82,11 +82,11 @@ describe('stores/overlay - switcher lifecycle', () => {
     const overlay = useOverlayStore()
     openAppWindow('textedit')
     openAppWindow('settings')
-    openAppWindow('keystation') // topmost
+    openAppWindow('finder') // topmost
     overlay.switcherStart()
 
     expect(overlay.isSwitcherOpen).toBe(true)
-    expect(overlay.switcherCandidates).toEqual(['keystation', 'settings', 'textedit'])
+    expect(overlay.switcherCandidates).toEqual(['finder', 'settings', 'textedit'])
     expect(overlay.switcherIndex).toBe(1)
     expect(overlay.switcherSelected).toBe('settings')
   })
@@ -124,7 +124,7 @@ describe('stores/overlay - switcher lifecycle', () => {
     const overlay = useOverlayStore()
     openAppWindow('textedit')
     openAppWindow('settings')
-    openAppWindow('keystation')
+    openAppWindow('finder')
     overlay.switcherStart(true)
     expect(overlay.switcherSelected).toBe('textedit')
   })
@@ -205,8 +205,8 @@ describe('stores/overlay - switcher cycling and commit', () => {
     const overlay = useOverlayStore()
     openAppWindow('textedit')
     const stId = openAppWindow('settings')
-    openAppWindow('keystation')
-    overlay.switcherStart() // [keystation, settings, textedit]
+    openAppWindow('finder')
+    overlay.switcherStart() // [finder, settings, textedit]
     overlay.switcherCommit(1)
     expect(os.focusedId).toBe(stId)
   })

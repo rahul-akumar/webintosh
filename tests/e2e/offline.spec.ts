@@ -48,8 +48,8 @@ test('the app shell and a previously-visited app keep working after going offlin
   await expect(page.locator('.menu-bar')).toBeVisible()
   await expect(page.locator('.os-dock')).toBeVisible()
   // Matches the registry's desktop-visible apps (Finder, TextEdit, System
-  // Settings, KeyStation - Shortcuts/About opt out via showOnDesktop).
-  await expect(page.locator('.desktop-icon')).toHaveCount(4)
+  // Settings - Shortcuts/About opt out via showOnDesktop).
+  await expect(page.locator('.desktop-icon')).toHaveCount(3)
 
   // Open TextEdit while the SW controls the page, so its async component
   // chunk is fetched through the SW and cached (stale-while-revalidate).
@@ -68,7 +68,7 @@ test('the app shell and a previously-visited app keep working after going offlin
 
     await expect(page.locator('.menu-bar')).toBeVisible()
     await expect(page.locator('.os-dock')).toBeVisible()
-    await expect(page.locator('.desktop-icon')).toHaveCount(4)
+    await expect(page.locator('.desktop-icon')).toHaveCount(3)
 
     const offlineIcon = page.locator('.desktop-icon .icon-button[title="TextEdit"]')
     await offlineIcon.dblclick({ force: true })

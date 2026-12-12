@@ -117,7 +117,6 @@ const assetsToPreload = [
   'icons/system/settings.png',
   'icons/system/apple.png',
   'icons/apps/textEdit.png',
-  'icons/apps/keyStation.png',
 ]
 
 async function preloadAssets() {
