@@ -626,14 +626,14 @@ describe('stores/os - edge snapping', () => {
 describe('stores/os - session persistence', () => {
   it('saveSessionImmediate writes the windows, and only the windows, to localStorage', () => {
     const os = useOSStore()
-    os.openWindow({ title: 'A', appId: 'keystation', rect: { x: 1, y: 2, width: 300, height: 200 } })
+    os.openWindow({ title: 'A', appId: 'finder', rect: { x: 1, y: 2, width: 300, height: 200 } })
     os.saveSessionImmediate()
 
     const raw = localStorage.getItem(STORAGE_KEYS.SESSION)
     expect(raw).not.toBeNull()
     const parsed = JSON.parse(raw!)
     expect(parsed.windows).toHaveLength(1)
-    expect(parsed.windows[0].appId).toBe('keystation')
+    expect(parsed.windows[0].appId).toBe('finder')
     expect(parsed.nextWindowId).toBe(os.nextWindowId)
     // Settings are shared between tabs and saved on their own.
     expect(parsed).not.toHaveProperty('theme')
@@ -717,7 +717,7 @@ describe('stores/os - session persistence', () => {
 
   it('loadSession round-trips windows saved by a previous store instance', () => {
     const os1 = useOSStore()
-    const id = os1.openWindow({ title: 'A', appId: 'keystation' })
+    const id = os1.openWindow({ title: 'A', appId: 'finder' })
     os1.saveSessionImmediate()
 
     setActivePinia(createPinia())
@@ -726,7 +726,7 @@ describe('stores/os - session persistence', () => {
 
     expect(os2.windows).toHaveLength(1)
     expect(os2.windows[0]!.id).toBe(id)
-    expect(os2.windows[0]!.appId).toBe('keystation')
+    expect(os2.windows[0]!.appId).toBe('finder')
   })
 
   it('session snapshot roundtrips snapped/preSnapRect', () => {
@@ -873,7 +873,7 @@ describe('stores/os - session persistence', () => {
         STORAGE_KEYS.SESSION,
         JSON.stringify({
           windows: [
-            { id: 1, title: 'Keeper', kind: 'app', rect: { x: 0, y: 40, width: 300, height: 200 }, zIndex: 100, appId: 'keystation', displayState: 'normal' },
+            { id: 1, title: 'Keeper', kind: 'app', rect: { x: 0, y: 40, width: 300, height: 200 }, zIndex: 100, appId: 'finder', displayState: 'normal' },
             { id: 2, title: 'Ghost', kind: 'app', rect: { x: 0, y: 40, width: 300, height: 200 }, zIndex: 101, appId: 'chess', displayState: 'normal' },
           ],
           nextWindowId: 3,

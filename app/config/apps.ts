@@ -45,14 +45,6 @@ export const appRegistry: AppDescriptor[] = [
     kind: 'system',
     defaultRect: { x: 100, y: 80, width: 900, height: 600 },
   },
-  {
-    id: 'keystation',
-    title: 'KeyStation',
-    icon: 'icons/apps/keyStation.png',
-    emoji: '🎹',
-    kind: 'app',
-    defaultRect: { x: 100, y: 80, width: 960, height: 600 },
-  },
 ];
 
 /**
@@ -65,11 +57,6 @@ export const APP_COMPONENTS: Record<string, Component> = {
   shortcuts: defineAsyncComponent(() => import('../components/apps/Shortcuts/index.vue')),
   about: defineAsyncComponent(() => import('../components/apps/About/index.vue')),
   settings: defineAsyncComponent(() => import('../components/apps/Settings/index.vue')),
-  keystation: defineAsyncComponent(() => import('../components/apps/KeyStation/index.vue')),
-  // Unlisted helper window content for KeyStation's Keyboard Layout Guide -
-  // intentionally not in appRegistry above, so it never appears in the
-  // Dock/Desktop/app launcher; it's only ever opened directly by appId.
-  'keystation-keyboard-guide': defineAsyncComponent(() => import('../components/apps/KeyStation/components/KeyboardGuideDialog.vue')),
 }
 
 /**

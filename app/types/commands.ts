@@ -111,35 +111,6 @@ export interface CommandPayloads {
   'help.shareApp': undefined
   'help.showAboutFinder': undefined
 
-  // KeyStation commands
-  'keystation.newSession': undefined
-  'keystation.startRecording': undefined
-  'keystation.stopRecording': undefined
-  'keystation.playRecording': undefined
-  'keystation.clearRecording': undefined
-  'keystation.exportAudio': undefined
-  'keystation.importMidi': undefined
-  'keystation.undo': undefined
-  'keystation.redo': undefined
-  'keystation.copyPattern': undefined
-  'keystation.pastePattern': undefined
-  'keystation.clearAll': undefined
-  'keystation.setInstrument': { instrument: string }
-  'keystation.setOscillator': { oscillator: string }
-  'keystation.setReverb': { level: number }
-  'keystation.setDelay': { level: number }
-  'keystation.toggleSustain': undefined
-  'keystation.setOctave': { octave: number }
-  'keystation.octaveUp': undefined
-  'keystation.octaveDown': undefined
-  'keystation.setVolume': { volume: number }
-  'keystation.volumeUp': undefined
-  'keystation.volumeDown': undefined
-  'keystation.resetAudio': undefined
-  'keystation.toggleCompactMode': undefined
-  'keystation.showKeyboardGuide': undefined
-  'keystation.toggleMidiLearn': undefined
-  'keystation.showDocumentation': undefined
 }
 
 /**
@@ -258,35 +229,6 @@ const VALID_COMMANDS: ReadonlySet<string> = new Set<CommandId>([
   'help.showFinderHelp',
   'help.shareApp',
   'help.showAboutFinder',
-  // KeyStation commands
-  'keystation.newSession',
-  'keystation.startRecording',
-  'keystation.stopRecording',
-  'keystation.playRecording',
-  'keystation.clearRecording',
-  'keystation.exportAudio',
-  'keystation.importMidi',
-  'keystation.undo',
-  'keystation.redo',
-  'keystation.copyPattern',
-  'keystation.pastePattern',
-  'keystation.clearAll',
-  'keystation.setInstrument',
-  'keystation.setOscillator',
-  'keystation.setReverb',
-  'keystation.setDelay',
-  'keystation.toggleSustain',
-  'keystation.setOctave',
-  'keystation.octaveUp',
-  'keystation.octaveDown',
-  'keystation.setVolume',
-  'keystation.volumeUp',
-  'keystation.volumeDown',
-  'keystation.resetAudio',
-  'keystation.toggleCompactMode',
-  'keystation.showKeyboardGuide',
-  'keystation.toggleMidiLearn',
-  'keystation.showDocumentation',
 ])
 
 /**

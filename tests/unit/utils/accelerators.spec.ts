@@ -57,7 +57,6 @@ describe('menu templates', () => {
     getSystemMenuTemplate(),
     getAppMenuTemplate('finder'),
     getAppMenuTemplate('textedit'),
-    getAppMenuTemplate('keystation'),
   ]
 
   const shortcuts = (entries: MenuEntry[]): string[] =>

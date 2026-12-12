@@ -26,11 +26,11 @@ test('Control+Space opens the launcher with the search input focused', async ({ 
 
 test('typing filters apps and ranks the best match first', async ({ page }) => {
   await page.keyboard.press('Control+Space')
-  await page.getByTestId('os-launcher-input').fill('key')
+  await page.getByTestId('os-launcher-input').fill('text')
 
   const rows = page.locator('.launcher-row')
   await expect(rows.first()).toBeVisible()
-  await expect(rows.first()).toContainText('KeyStation')
+  await expect(rows.first()).toContainText('TextEdit')
 })
 
 test('a query with no matches shows the empty state', async ({ page }) => {
@@ -44,14 +44,14 @@ test('a query with no matches shows the empty state', async ({ page }) => {
 
 test('Enter launches the selected app and closes the launcher', async ({ page }) => {
   await page.keyboard.press('Control+Space')
-  await page.getByTestId('os-launcher-input').fill('key')
-  await expect(page.locator('.launcher-row').first()).toContainText('KeyStation')
+  await page.getByTestId('os-launcher-input').fill('text')
+  await expect(page.locator('.launcher-row').first()).toContainText('TextEdit')
 
   await page.keyboard.press('Enter')
 
   await expect(page.getByTestId('os-launcher')).toHaveCount(0)
   await expect(
-    page.locator('.os-window', { has: page.locator('.os-window-title:has-text("KeyStation")') })
+    page.locator('.os-window', { has: page.locator('.os-window-title:has-text("Untitled")') })
   ).toBeVisible()
 })
 
@@ -74,12 +74,12 @@ test('ArrowDown/ArrowUp move the selection and wrap', async ({ page }) => {
 
 test('clicking a row launches that app', async ({ page }) => {
   await page.keyboard.press('Control+Space')
-  await page.getByTestId('os-launcher-input').fill('key')
-  await page.locator('.launcher-row', { hasText: 'KeyStation' }).click()
+  await page.getByTestId('os-launcher-input').fill('text')
+  await page.locator('.launcher-row', { hasText: 'TextEdit' }).click()
 
   await expect(page.getByTestId('os-launcher')).toHaveCount(0)
   await expect(
-    page.locator('.os-window', { has: page.locator('.os-window-title:has-text("KeyStation")') })
+    page.locator('.os-window', { has: page.locator('.os-window-title:has-text("Untitled")') })
   ).toBeVisible()
 })
 
