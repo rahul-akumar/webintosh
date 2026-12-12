@@ -865,7 +865,6 @@ onUnmounted(() => {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: white;
   position: relative; /* Make this the containing block for absolute positioned modal */
 }
 
@@ -873,8 +872,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   padding: 8px 12px;
-  background: linear-gradient(to bottom, #f6f6f6, #e8e8e8);
-  border-bottom: 1px solid #d1d1d1;
+  background: var(--bg-toolbar);
+  border-bottom: 1px solid var(--border-window-header);
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -888,7 +887,9 @@ onUnmounted(() => {
 .toolbar-divider {
   width: 1px;
   height: 24px;
-  background: #c8c8c8;
+  /* Drawn from the text colour, so it shows on any theme's toolbar: the
+     glass themes' border tokens are white, which vanishes on a light one. */
+  background: color-mix(in srgb, var(--text-primary) 20%, transparent);
 }
 
 .toolbar button {
@@ -896,52 +897,62 @@ onUnmounted(() => {
   height: 28px;
   border: 1px solid transparent;
   background: transparent;
-  border-radius: 4px;
+  border-radius: var(--button-border-radius);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
-  color: #333;
+  color: var(--text-primary);
   transition: all 0.2s;
 }
 
 .toolbar button:hover {
-  background: rgba(0, 0, 0, 0.05);
-  border-color: rgba(0, 0, 0, 0.1);
+  background: var(--bg-button-hover);
+  border-color: var(--border-button);
 }
 
 .toolbar button:active {
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--bg-button-active);
 }
 
+/* A format that is switched on: tinted with the accent, and pressed in where
+   the theme bevels. */
 .toolbar button.active {
-  background: rgba(0, 122, 255, 0.15);
-  border-color: rgba(0, 122, 255, 0.3);
-  color: #007AFF;
+  background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  box-shadow: var(--bevel-sunken-thin);
+  color: var(--color-primary);
 }
 
 .font-selector,
 .size-selector {
   padding: 4px 8px;
-  border: 1px solid #c8c8c8;
-  border-radius: 4px;
-  background: white;
+  border: 1px solid var(--border-input);
+  border-radius: var(--button-border-radius);
+  background: var(--bg-input);
+  box-shadow: var(--bevel-sunken-thin);
   font-size: 12px;
-  color: #333;
+  color: var(--text-primary);
   cursor: pointer;
   outline: none;
 }
 
-.font-selector:hover,
-.size-selector:hover {
-  border-color: #999;
-}
-
 .font-selector:focus,
 .size-selector:focus {
-  border-color: #007AFF;
-  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+  border-color: var(--color-primary);
+  box-shadow:
+    var(--bevel-sunken-thin),
+    0 0 0 3px color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+/* Where the browser draws the open list itself (Windows, Linux) it takes these
+   colours. The field's own background can be translucent, which would leave
+   the list pale under a dark theme's light text. */
+.font-selector option,
+.size-selector option {
+  background: var(--bg-context-menu);
+  color: var(--text-primary);
 }
 
 .font-selector {
@@ -959,7 +970,7 @@ onUnmounted(() => {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
   line-height: 1.6;
-  background: white;
+  background: var(--bg-document);
   overflow-y: auto;
   word-wrap: break-word;
   position: relative;
@@ -1029,14 +1040,14 @@ onUnmounted(() => {
 .editor :deep(blockquote) {
   margin: 0 0 1em 0;
   padding-left: 1em;
-  border-left: 3px solid #ddd;
-  color: #666;
+  border-left: 3px solid var(--border-input);
+  color: var(--text-secondary);
 }
 
 /* Placeholder styling */
 .editor:empty:before {
   content: attr(data-placeholder);
-  color: #999;
+  color: var(--text-tertiary);
   pointer-events: none;
   position: absolute;
 }

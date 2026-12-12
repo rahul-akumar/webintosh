@@ -107,6 +107,11 @@
 
   /* Accent used by non-Settings chrome (window snap preview). */
   --accent-color: #0a84ff;
+
+  /* The page of a document (TextEdit's writing area). It was white in
+     every theme, the dark ones included, where it left the theme's light
+     text unreadable - so a dark theme has to set this. */
+  --bg-document: #FFFFFF;
 }
 
 body {
@@ -179,6 +184,7 @@ body {
   --bg-button-active: linear-gradient(180deg, #2D2D30 0%, #3C3C3C 100%);
   --bg-input: #1E1E1E;
   --bg-selection: #0E639C;
+  --bg-document: #1E1E1E;
   
   /* Text Colors */
   --text-primary: #CCCCCC;
@@ -277,6 +283,7 @@ body {
   --bg-button-active: rgba(255, 255, 255, 0.05);
   --bg-input: rgba(0, 0, 0, 0.3);
   --bg-selection: rgba(0, 122, 255, 0.4);
+  --bg-document: rgba(0, 0, 0, 0.3);
   
   /* Text Colors */
   --text-primary: #e0e0e0;
